@@ -30,7 +30,8 @@ No necesita instalación: abre `index.html` en el navegador (o publícalo con Gi
 
 - 20 PV, 7 cartas iniciales, 1 robo por turno (no en el primer turno del juego).
 - **Energía**: 1 por turno; se gira automáticamente para pagar. Los símbolos de tipo exigen ese tipo y el número se paga con cualquiera.
-- **Pokémon** (Ataque/Defensa): no atacan el turno que entran salvo con *Prisa*. Mueren si su daño ≥ Defensa. El daño se cura al final de cada turno.
+- **Pokémon**: tienen **ATK** (daño que hacen) y **PS** (vida). No atacan el turno que entran salvo con *Prisa*. Caen K.O. si reciben tanto daño como sus PS. El daño se cura al final de cada turno.
+- **Pokémon de apoyo**: no atacan; a cambio tienen una habilidad **pasiva** siempre activa (auras que mejoran a tus Pokémon o debilitan a los rivales, curación o daño al final del turno, dormir rivales, robar cartas o servir como energía). Pueden bloquear.
 - **Evoluciones** (Fase 1/2): se juegan sobre su preevolución, curan el daño y pueden atacar si la preevolución ya podía.
 - **Movimientos (MT)** y **Entrenadores**: efectos de un solo uso.
 - **Pokémon EX**: si es derrotado, su entrenador pierde 3 PV.
@@ -52,7 +53,8 @@ No necesita instalación: abre `index.html` en el navegador (o publícalo con Gi
 ```
 index.html
 css/styles.css
-js/cards.js          datos: tipos, rarezas, 198 cartas, nº de Pokédex, mazos iniciales, sobres
+js/cards.js          datos: tipos, rarezas, 210 cartas, nº de Pokédex, mazos iniciales, sobres
+js/pokedex.js        descripción breve de cada Pokémon
 js/state.js          guardado, puntos, colección, mazo, misiones y logros
 js/engine.js         reglas: turnos, energía, efectos, combate
 js/ai.js             IA del rival y generación de mazos rivales

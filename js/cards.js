@@ -85,8 +85,12 @@ function poke(id, name, set, rarity, type, cost, atk, def, art, opt = {}) {
   addCard({
     id, name, set, rarity, kind: 'pokemon', type, costStr: cost, cost: parseCost(cost), atk, def, art,
     kw: opt.kw || [], evo: opt.evo || null, ex: !!opt.ex, shiny: !!opt.shiny,
-    enter: opt.enter || null, death: opt.death || null, lord: opt.lord || null,
+    enter: opt.enter || null, death: opt.death || null, passive: opt.passive || null, support: !!opt.support,
   });
+}
+// Pokémon de apoyo: no atacan (sin ATK); a cambio tienen una habilidad pasiva
+function support(id, name, set, rarity, type, cost, hp, art, passive, opt = {}) {
+  poke(id, name, set, rarity, type, cost, 0, hp, art, Object.assign({}, opt, { passive, support: true }));
 }
 function move(id, name, set, rarity, type, cost, art, effects) {
   addCard({ id, name, set, rarity, kind: 'movimiento', type, costStr: cost, cost: parseCost(cost), art, effects });
@@ -113,6 +117,7 @@ const DALL = n => ({ do: 'damageEnemies', n });
 const DGROUND = n => ({ do: 'damageGround', n });
 const DFACE = n => ({ do: 'damageEnemyPlayer', n });
 const TAPALL = () => ({ do: 'tapEnemies' });
+const TAPRAND = n => ({ do: 'tapRandomEnemy', n });
 const BUFALL = (atk, def) => ({ do: 'buffAll', atk, def });
 const CNTALL = (atk, def) => ({ do: 'countersAll', atk, def });
 
@@ -137,6 +142,8 @@ const DEX = {
   girafarig: 203, tyrogue: 236, hitmontop: 237, phanpy: 231, donphan: 232, sudowoodo: 185, houndour: 228, houndoom: 229,
   murkrow: 198, sneasel: 215, umbreon: 197, larvitar: 246, pupitar: 247, tyranitar: 248, tyranitarEx: 248, sentret: 161,
   furret: 162, hoothoot: 163, noctowl: 164, togepi: 175, togetic: 176, miltank: 241,
+  clefairy: 35, clefable: 36, jigglypuff: 39, wigglytuff: 40, koffing: 109, weezing: 110, porygon: 137,
+  bellossom: 182, sunkern: 191, shuckle: 213, slowking: 199, blissey: 242,
 };
 // Objetos del juego para las cartas de Entrenador
 const ITEM_SPRITES = {
@@ -189,7 +196,7 @@ move('surf', 'Surf', 'kanto', 'R', 'agua', '3AA', '🏄', [DALL(2)]);
 // Planta
 poke('bulbasaur', 'Bulbasaur', 'kanto', 'C', 'planta', '1P', 2, 2, '🌱');
 poke('ivysaur', 'Ivysaur', 'kanto', 'U', 'planta', '2P', 3, 4, '🌿', { evo: 'bulbasaur', enter: [GAIN(2)] });
-poke('venusaur', 'Venusaur', 'kanto', 'RH', 'planta', '3PP', 5, 7, '🌺', { evo: 'ivysaur', lord: { type: 'planta', atk: 1, def: 1 } });
+poke('venusaur', 'Venusaur', 'kanto', 'RH', 'planta', '3PP', 5, 7, '🌺', { evo: 'ivysaur', passive: { name: 'Aroma Floral', aura: { side: 'own', type: 'planta', atk: 1, def: 1 } } });
 poke('oddish', 'Oddish', 'kanto', 'C', 'planta', '1P', 1, 2, '🍀', { enter: [GAIN(2)] });
 poke('gloom', 'Gloom', 'kanto', 'U', 'planta', '1P', 2, 3, '🥀', { evo: 'oddish', kw: ['veneno'] });
 poke('vileplume', 'Vileplume', 'kanto', 'R', 'planta', '2P', 3, 4, '🌸', { evo: 'gloom', kw: ['veneno'], enter: [TAPALL()] });
@@ -231,9 +238,9 @@ poke('gengar', 'Gengar', 'kanto', 'RH', 'psiquico', '3SS', 5, 4, '😈', { evo: 
 poke('slowpoke', 'Slowpoke', 'kanto', 'C', 'psiquico', '2S', 1, 4, '🦛');
 poke('slowbro', 'Slowbro', 'kanto', 'U', 'psiquico', '2S', 3, 5, '🐚', { evo: 'slowpoke', enter: [GAIN(3)] });
 poke('jynx', 'Jynx', 'kanto', 'U', 'psiquico', '3S', 2, 4, '💋', { enter: [FRZ()] });
-poke('mrmime', 'Mr. Mime', 'kanto', 'U', 'psiquico', '2S', 1, 5, '🤡', { kw: ['vigilancia', 'alcance'] });
+support('mrmime', 'Mr. Mime', 'kanto', 'U', 'psiquico', '2S', 5, '🤡', { name: 'Barrera', aura: { side: 'enemy', atk: -1, def: 0 } }, { kw: ['alcance'] });
 poke('mewtwo', 'Mewtwo', 'kanto', 'SR', 'psiquico', '4SS', 7, 7, '🧬', { enter: [KILL()] });
-poke('mew', 'Mew', 'kanto', 'SR', 'psiquico', '2S', 3, 3, '💗', { kw: ['volar'], lord: { type: null, atk: 1, def: 1 }, enter: [DRAW(1)] });
+poke('mew', 'Mew', 'kanto', 'SR', 'psiquico', '2S', 3, 3, '💗', { kw: ['volar'], passive: { name: 'Gen Ancestral', aura: { side: 'own', atk: 1, def: 1 } }, enter: [DRAW(1)] });
 move('hipnosis', 'Hipnosis', 'kanto', 'C', 'psiquico', 'S', '🌀', [FRZ()]);
 move('confusion', 'Confusión', 'kanto', 'C', 'psiquico', '1S', '💫', [D(2, 'enemyCreature'), DRAW(1)]);
 move('premonicion', 'Premonición', 'kanto', 'U', 'psiquico', '1S', '👁️', [DRAW(2)]);
@@ -279,12 +286,20 @@ poke('eevee', 'Eevee', 'kanto', 'U', 'incoloro', '2', 2, 2, '🐾');
 poke('flareon', 'Flareon', 'kanto', 'R', 'fuego', '2F', 5, 3, '🦁', { evo: 'eevee', kw: ['prisa'] });
 poke('farfetchd', "Farfetch'd", 'kanto', 'C', 'incoloro', '2', 2, 1, '🦆', { kw: ['primerGolpe'] });
 poke('tauros', 'Tauros', 'kanto', 'U', 'incoloro', '3', 4, 3, '🐂', { kw: ['prisa'] });
-poke('chansey', 'Chansey', 'kanto', 'R', 'incoloro', '3', 0, 7, '🥚', { enter: [GAIN(5)] });
+support('chansey', 'Chansey', 'kanto', 'R', 'incoloro', '3', 7, '🥚', { name: 'Huevo Suerte', endTurn: [GAIN(2)] });
 poke('kangaskhan', 'Kangaskhan', 'kanto', 'R', 'incoloro', '4', 4, 4, '🦘', { enter: [DRAW(1)] });
 poke('snorlax', 'Snorlax', 'kanto', 'RH', 'incoloro', '5', 6, 6, '😴', { kw: ['arrollar'] });
 poke('dratini', 'Dratini', 'kanto', 'U', 'incoloro', '2', 2, 2, '🐍');
 poke('dragonair', 'Dragonair', 'kanto', 'R', 'incoloro', '3', 4, 4, '🐉', { evo: 'dratini' });
 poke('dragonite', 'Dragonite', 'kanto', 'RH', 'incoloro', '4', 6, 6, '🐲', { evo: 'dragonair', kw: ['volar'] });
+// Pokémon de apoyo de Kanto
+support('clefairy', 'Clefairy', 'kanto', 'U', 'psiquico', '2S', 3, '🌙', { name: 'Luz Lunar', aura: { side: 'own', atk: 0, def: 1 } });
+support('clefable', 'Clefable', 'kanto', 'R', 'psiquico', '2S', 5, '🌕', { name: 'Gravedad Lunar', aura: { side: 'own', atk: 1, def: 1 } }, { evo: 'clefairy' });
+support('jigglypuff', 'Jigglypuff', 'kanto', 'C', 'incoloro', '2', 3, '🎤', { name: 'Canto', startTurn: [TAPRAND(1)] });
+support('wigglytuff', 'Wigglytuff', 'kanto', 'U', 'incoloro', '2', 5, '🎶', { name: 'Nana', startTurn: [TAPRAND(2)] }, { evo: 'jigglypuff' });
+support('koffing', 'Koffing', 'kanto', 'C', 'oscuro', '1O', 3, '💨', { name: 'Gas Venenoso', endTurn: [DFACE(1)] });
+support('weezing', 'Weezing', 'kanto', 'U', 'oscuro', '2O', 5, '☁️', { name: 'Niebla Tóxica', endTurn: [DFACE(1), DALL(1)] }, { evo: 'koffing' });
+support('porygon', 'Porygon', 'kanto', 'U', 'incoloro', '3', 4, '🔷', { name: 'Conversión', energy: 'any' });
 trainer('pocion', 'Poción', 'kanto', 'C', '1', '🧪', [GAIN(4)]);
 trainer('pokeball', 'Poké Ball', 'kanto', 'C', '1', '🔴', [TUTOR(true)]);
 trainer('bill', 'Bill', 'kanto', 'C', '2', '📟', [DRAW(2)]);
@@ -365,9 +380,15 @@ poke('sentret', 'Sentret', 'johto', 'C', 'incoloro', '1', 1, 1, '🐿️');
 poke('furret', 'Furret', 'johto', 'U', 'incoloro', '1', 3, 2, '🦦', { evo: 'sentret', kw: ['prisa'] });
 poke('hoothoot', 'Hoothoot', 'johto', 'C', 'incoloro', '2', 1, 3, '🦉', { kw: ['volar'] });
 poke('noctowl', 'Noctowl', 'johto', 'U', 'incoloro', '2', 3, 3, '🦉', { evo: 'hoothoot', kw: ['volar'] });
-poke('togepi', 'Togepi', 'johto', 'U', 'incoloro', '1', 0, 2, '🥚', { enter: [GAIN(2)] });
+support('togepi', 'Togepi', 'johto', 'U', 'incoloro', '1', 2, '🥚', { name: 'Dicha', endTurn: [GAIN(1)] });
 poke('togetic', 'Togetic', 'johto', 'R', 'incoloro', '2', 2, 3, '👼', { evo: 'togepi', kw: ['volar'], enter: [GAIN(3)] });
 poke('miltank', 'Miltank', 'johto', 'R', 'incoloro', '3', 2, 5, '🐄', { enter: [GAIN(4)] });
+// Pokémon de apoyo de Johto
+support('bellossom', 'Bellossom', 'johto', 'R', 'planta', '2P', 5, '🌺', { name: 'Danza Floral', aura: { side: 'own', atk: 1, def: 0 } }, { evo: 'gloom' });
+support('sunkern', 'Sunkern', 'johto', 'C', 'planta', 'P', 2, '🌻', { name: 'Fotosíntesis', energy: 'planta' });
+support('shuckle', 'Shuckle', 'johto', 'R', 'lucha', '2L', 7, '🐞', { name: 'Caparazón', aura: { side: 'own', atk: 0, def: 2 } });
+support('slowking', 'Slowking', 'johto', 'R', 'psiquico', '3S', 6, '👑', { name: 'Sabiduría', startTurn: [DRAW(1)] }, { evo: 'slowpoke' });
+support('blissey', 'Blissey', 'johto', 'RH', 'incoloro', '3', 9, '💖', { name: 'Curación Natural', endTurn: [GAIN(3)] }, { evo: 'chansey' });
 trainer('bayas', 'Bayas', 'johto', 'C', '1', '🍓', [GAIN(3)]);
 trainer('superball', 'Super Ball', 'johto', 'C', '1', '🔵', [TUTOR(true)]);
 trainer('profesorElm', 'Profesor Elm', 'johto', 'U', '2', '👨‍🔬', [DRAW(2)]);
@@ -381,66 +402,76 @@ const TARGET_TEXT = {
   enemyAny: 'un Pokémon rival o al entrenador rival',
   enemyCreature: 'un Pokémon rival',
   ownCreature: 'un Pokémon tuyo',
-  anyCreature: 'un Pokémon',
+  anyCreature: 'un Pokémon (tuyo o rival)',
 };
+
+function bonusText(atk, def) {
+  const parts = [];
+  if (atk) parts.push(`${atk > 0 ? '+' : '−'}${Math.abs(atk)} ⚔️ATK`);
+  if (def) parts.push(`${def > 0 ? '+' : '−'}${Math.abs(def)} ❤️PS`);
+  return parts.join(' y ');
+}
 
 function describeEffect(e) {
   const T = TARGET_TEXT[e.target];
+  const n = `<b>${e.n}</b>`;
   switch (e.do) {
-    case 'damage': return `Inflige ${e.n} de daño a ${T}.`;
-    case 'drain': return `Inflige ${e.n} de daño a ${T} y ganas ${e.n} PV.`;
-    case 'destroy': return `Derrota a ${T}${e.maxDef ? ` con Defensa ${e.maxDef} o menos` : ''}.`;
-    case 'freeze': return `Congela a ${T}: se gira y no se endereza en el próximo turno de su entrenador.`;
-    case 'tap': return `Gira a ${T}.`;
+    case 'damage': return `Inflige ${n} de daño a ${T}.`;
+    case 'drain': return `Inflige ${n} de daño a ${T} y recuperas ${n} PV.`;
+    case 'destroy': return `Derrota a ${T}${e.maxDef ? ` que tenga <b>${e.maxDef}</b> ❤️PS o menos` : ''}.`;
+    case 'freeze': return `Congela ❄️ a ${T}: no podrá atacar ni bloquear hasta después de su próximo turno.`;
+    case 'tap': return `Duerme 💤 a ${T}: no podrá bloquear este turno.`;
     case 'bounce': return `Devuelve ${T} a la mano de su entrenador.`;
-    case 'buff': return `${cap(T)} obtiene +${e.atk}/+${e.def} hasta el final del turno.`;
-    case 'counters': return `${cap(T)} obtiene +${e.atk}/+${e.def} de forma permanente.`;
-    case 'draw': return `Roba ${e.n} carta${e.n > 1 ? 's' : ''}.`;
-    case 'gain': return `Ganas ${e.n} PV.`;
-    case 'discardOpp': return `El rival descarta ${e.n} carta${e.n > 1 ? 's' : ''} al azar.`;
-    case 'tutor': return `Pon en tu mano un Pokémon ${e.basic ? 'Básico ' : ''}al azar de tu mazo.`;
-    case 'revive': return 'Devuelve a tu mano un Pokémon al azar de tu pila de descartes.';
-    case 'damageEnemies': return `Inflige ${e.n} de daño a cada Pokémon rival.`;
-    case 'damageGround': return `Inflige ${e.n} de daño a cada Pokémon sin Volar (incluidos los tuyos).`;
-    case 'damageEnemyPlayer': return `Inflige ${e.n} de daño al entrenador rival.`;
-    case 'tapEnemies': return 'Gira a todos los Pokémon rivales.';
-    case 'buffAll': return `Tus Pokémon obtienen +${e.atk}/+${e.def} hasta el final del turno.`;
-    case 'countersAll': return `Tus Pokémon obtienen +${e.atk}/+${e.def} de forma permanente.`;
+    case 'buff': return `${cap(T)} gana ${bonusText(e.atk, e.def)} este turno.`;
+    case 'counters': return `${cap(T)} gana ${bonusText(e.atk, e.def)} para siempre.`;
+    case 'draw': return `Roba ${n} carta${e.n > 1 ? 's' : ''}.`;
+    case 'gain': return `Recuperas ${n} PV.`;
+    case 'discardOpp': return `El rival descarta ${n} carta${e.n > 1 ? 's' : ''} al azar.`;
+    case 'tutor': return `Busca en tu mazo un Pokémon ${e.basic ? 'Básico ' : ''}al azar y ponlo en tu mano.`;
+    case 'revive': return 'Recupera en tu mano un Pokémon al azar de tus descartes.';
+    case 'damageEnemies': return `Inflige ${n} de daño a cada Pokémon rival.`;
+    case 'damageGround': return `Inflige ${n} de daño a cada Pokémon sin Volar, también a los tuyos.`;
+    case 'damageEnemyPlayer': return `Inflige ${n} de daño al entrenador rival.`;
+    case 'tapEnemies': return 'Duerme 💤 a todos los Pokémon rivales: no podrán bloquear este turno.';
+    case 'tapRandomEnemy': return `Duerme 💤 a ${e.n > 1 ? n + ' Pokémon rivales' : 'un Pokémon rival'} al azar: no podrá${e.n > 1 ? 'n' : ''} bloquear este turno.`;
+    case 'buffAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def)} este turno.`;
+    case 'countersAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def)} para siempre.`;
   }
   return '';
 }
-const FLAVOR = {
-  fuego: 'Una pequeña llama arde en su interior y crece con cada combate.',
-  agua: 'Se mueve con soltura entre ríos, lagos y mares.',
-  planta: 'Absorbe la luz del sol para hacerse más fuerte.',
-  electrico: 'Acumula electricidad estática en su cuerpo.',
-  psiquico: 'Sus poderes mentales son difíciles de comprender.',
-  lucha: 'Entrena sin descanso para superar sus límites.',
-  oscuro: 'Prefiere moverse entre las sombras de la noche.',
-  incoloro: 'Se adapta a cualquier entorno y entrenador.',
-};
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-function describeCard(c) {
-  if (c.kind === 'energia') return `Gírala para obtener 1 energía de tipo ${TYPES[c.type].name}.`;
-  if (c.kind !== 'pokemon') return c.effects.map(describeEffect).join(' ');
+function describePassive(p) {
   const parts = [];
-  if (c.lord) {
-    parts.push(c.lord.type
-      ? `Tus otros Pokémon de tipo ${TYPES[c.lord.type].name} tienen +${c.lord.atk}/+${c.lord.def}.`
-      : `Tus otros Pokémon tienen +${c.lord.atk}/+${c.lord.def}.`);
+  if (p.aura) {
+    const a = p.aura, bonus = bonusText(a.atk, a.def);
+    if (a.side === 'enemy') parts.push(`Los Pokémon rivales tienen ${bonus}.`);
+    else parts.push(`Tus otros Pokémon${a.type ? ` de tipo ${TYPES[a.type].name}` : ''} tienen ${bonus}.`);
   }
-  if (c.enter) parts.push('<b>Al entrar' + (c.evo ? '/evolucionar' : '') + ':</b> ' + c.enter.map(describeEffect).join(' '));
-  if (c.death) parts.push('<b>Al ser derrotado:</b> ' + c.death.map(describeEffect).join(' '));
-  if (c.ex) parts.push('<b>Regla EX:</b> si es derrotado, su entrenador pierde 3 PV.');
-  if (!parts.length && !c.kw.length) parts.push(`<i class="flavor">${FLAVOR[c.type]}</i>`);
-  return parts.join('<br>');
+  if (p.startTurn) parts.push('Al empezar tu turno: ' + p.startTurn.map(describeEffect).join(' '));
+  if (p.endTurn) parts.push('Al terminar tu turno: ' + p.endTurn.map(describeEffect).join(' '));
+  if (p.energy) parts.push(`Sirve como 1 Energía ${p.energy === 'any' ? 'de cualquier tipo' : 'de ' + TYPES[p.energy].name} para pagar cartas (se duerme 💤 al usarlo).`);
+  return parts.join(' ');
+}
+
+const ab = (tag, txt, cls = '') => `<div class="ab ${cls}"><span class="ab-tag">${tag}</span> ${txt}</div>`;
+
+function describeCard(c) {
+  if (c.kind === 'energia') return ab('⚡ Energía', `Paga 1 de coste de tipo ${TYPES[c.type].name} o cualquier coste numérico. Juega 1 por turno.`);
+  if (c.kind !== 'pokemon') return ab('✨ Efecto', c.effects.map(describeEffect).join(' '));
+  const parts = [];
+  if (c.passive) parts.push(ab(`♾️ ${c.passive.name}`, describePassive(c.passive), 'passive'));
+  if (c.enter) parts.push(ab(c.evo ? '▶ Al evolucionar' : '▶ Al jugarlo', c.enter.map(describeEffect).join(' ')));
+  if (c.death) parts.push(ab('💀 Al ser derrotado', c.death.map(describeEffect).join(' ')));
+  if (c.support) parts.push(ab('🛡️ Apoyo', 'No ataca, pero puede bloquear.', 'support'));
+  if (c.ex) parts.push(ab('EX', 'Si es derrotado, su entrenador pierde 3 PV.', 'ex'));
+  return parts.join('');
 }
 
 function kindLabel(c) {
   if (c.kind === 'pokemon') {
     const st = ['Básico', 'Fase 1', 'Fase 2'][c.stage] || 'Fase ' + c.stage;
-    return `Pokémon ${c.ex ? 'EX' : st}`;
+    return `Pokémon ${c.ex ? 'EX' : st}${c.support ? ' · Apoyo' : ''}`;
   }
   if (c.kind === 'movimiento') return 'Movimiento (MT)';
   if (c.kind === 'entrenador') return 'Entrenador';
@@ -455,15 +486,15 @@ function collectibleCards() {
 const STARTERS = {
   fuego: {
     name: 'Mazo Llama Inicial', mascot: 'charmander', energy: { fuego: 16 },
-    cards: { charmander: 3, charmeleon: 2, charizard: 1, vulpix: 2, growlithe: 2, ponyta: 2, rapidash: 1, ascuas: 2, lanzallamas: 1, pidgey: 2, pidgeotto: 1, rattata: 2, raticate: 1, meowth: 1, pocion: 1 },
+    cards: { charmander: 3, charmeleon: 2, charizard: 1, vulpix: 2, growlithe: 2, ponyta: 2, rapidash: 1, ascuas: 2, lanzallamas: 1, pidgey: 2, pidgeotto: 1, rattata: 2, raticate: 1, jigglypuff: 1, pocion: 1 },
   },
   agua: {
     name: 'Mazo Marea Inicial', mascot: 'squirtle', energy: { agua: 16 },
-    cards: { squirtle: 3, wartortle: 2, blastoise: 1, psyduck: 2, golduck: 1, staryu: 2, starmie: 1, pistolaAgua: 2, rayoHielo: 1, pidgey: 2, pidgeotto: 1, rattata: 2, raticate: 1, meowth: 1, pocion: 1, pokeball: 1 },
+    cards: { squirtle: 3, wartortle: 2, blastoise: 1, psyduck: 2, golduck: 1, staryu: 2, starmie: 1, pistolaAgua: 2, rayoHielo: 1, pidgey: 2, pidgeotto: 1, rattata: 2, raticate: 1, jigglypuff: 1, pocion: 1, pokeball: 1 },
   },
   planta: {
     name: 'Mazo Bosque Inicial', mascot: 'bulbasaur', energy: { planta: 16 },
-    cards: { bulbasaur: 3, ivysaur: 2, venusaur: 1, oddish: 2, gloom: 1, caterpie: 2, metapod: 1, butterfree: 1, drenadoras: 2, crecimiento: 1, pidgey: 2, pidgeotto: 1, rattata: 2, raticate: 1, meowth: 1, pocion: 1 },
+    cards: { bulbasaur: 3, ivysaur: 2, venusaur: 1, oddish: 2, gloom: 1, caterpie: 2, metapod: 1, butterfree: 1, drenadoras: 2, crecimiento: 1, pidgey: 2, pidgeotto: 1, rattata: 2, raticate: 1, jigglypuff: 1, pocion: 1 },
   },
 };
 

@@ -12,7 +12,7 @@ function filterCards(list, f) {
     (!f.set || c.set === f.set) &&
     (!f.type || c.type === f.type) &&
     (!f.rarity || c.rarity === f.rarity) &&
-    (!f.kind || c.kind === f.kind) &&
+    (!f.kind || (f.kind === 'support' ? c.support : c.kind === f.kind)) &&
     (!q || c.name.toLowerCase().includes(q)));
 }
 
@@ -83,7 +83,7 @@ function renderDeck(root) {
         <div class="filters">
           <input type="search" placeholder="Buscar…" data-f="q">
           <select data-f="type">${typeOptions()}</select>
-          <select data-f="kind"><option value="">Todas las clases</option><option value="pokemon">Pokémon</option><option value="movimiento">Movimientos</option><option value="entrenador">Entrenadores</option></select>
+          <select data-f="kind"><option value="">Todas las clases</option><option value="pokemon">Pokémon</option><option value="support">Pokémon de apoyo</option><option value="movimiento">Movimientos</option><option value="entrenador">Entrenadores</option></select>
         </div>
         <div class="card-grid" id="pool-grid"></div>
       </div>

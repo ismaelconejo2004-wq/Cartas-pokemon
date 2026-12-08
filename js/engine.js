@@ -29,7 +29,7 @@ function createGame(humanDeck, aiDeck, difficulty, rivalName) {
     players: [makePlayer('Tú', humanDeck, false), makePlayer(rivalName, aiDeck, true)],
     active: Math.random() < 0.5 ? 0 : 1,
     turn: 0, phase: 'main', energyPlayed: false, attacked: false,
-    combat: null, winner: null, difficulty, log: [],
+    combat: null, winner: null, difficulty, log: [], fx: [],
     emit: () => {},
   };
   for (let i = 0; i < 2; i++) openingHand(g.players[i]);
@@ -50,6 +50,8 @@ function openingHand(pl) {
   }
 }
 
+function fx(g, ev) { if (g.fx) g.fx.push(ev); }
+
 function log(g, msg, cls = '') {
   g.log.push({ msg, cls, turn: g.turn });
   if (g.log.length > 200) g.log.shift();
@@ -67,16 +69,27 @@ function findCreature(g, uid) {
   return null;
 }
 
+// Bonificaciones de las auras pasivas (propias o contra el rival)
 function lordBonus(g, c, stat) {
   let b = 0;
-  for (const o of g.players[c.owner].board) {
-    if (o.uid === c.uid) continue;
-    const lord = CARDS[o.id].lord;
-    if (lord && (!lord.type || CARDS[c.id].type === lord.type)) b += lord[stat];
+  const myType = CARDS[c.id].type;
+  for (let p = 0; p < 2; p++) {
+    for (const o of g.players[p].board) {
+      if (o.uid === c.uid) continue;
+      const pas = CARDS[o.id].passive;
+      const a = pas && pas.aura;
+      if (!a) continue;
+      const applies = a.side === 'enemy' ? p !== c.owner : p === c.owner;
+      if (applies && (!a.type || a.type === myType)) b += a[stat] || 0;
+    }
   }
   return b;
 }
-function getAtk(g, c) { return Math.max(0, CARDS[c.id].atk + c.cAtk + c.tAtk + lordBonus(g, c, 'atk')); }
+function isSupport(c) { return !!CARDS[c.id].support; }
+function getAtk(g, c) {
+  if (isSupport(c)) return 0;
+  return Math.max(0, CARDS[c.id].atk + c.cAtk + c.tAtk + lordBonus(g, c, 'atk'));
+}
 function getDef(g, c) { return CARDS[c.id].def + c.cDef + c.tDef + lordBonus(g, c, 'def'); }
 function hpLeft(g, c) { return getDef(g, c) - c.damage; }
 
@@ -89,36 +102,49 @@ function combatDamage(g, src, tgt) {
 }
 
 /* ---------------- Energía ---------------- */
-function untapped(pl) { return pl.energies.filter(e => !e.tapped); }
+// Fuentes de energía disponibles: cartas de Energía y Pokémon de apoyo con pasiva de energía
+function energySources(pl) {
+  const src = pl.energies.filter(e => !e.tapped).map(e => ({ type: e.type, ref: e }));
+  for (const c of pl.board) {
+    const p = CARDS[c.id].passive;
+    if (p && p.energy && !c.tapped && !c.sick) src.push({ type: p.energy, ref: c, creature: true });
+  }
+  return src;
+}
 
 function canPay(pl, cost) {
-  const free = untapped(pl);
+  const src = energySources(pl);
+  let flexible = src.filter(s => s.type === 'any').length;
   let colored = 0;
   for (const t in cost) {
     if (t === 'generic') continue;
-    if (free.filter(e => e.type === t).length < cost[t]) return false;
+    const have = src.filter(s => s.type === t).length;
+    if (have < cost[t]) {
+      flexible -= cost[t] - have;
+      if (flexible < 0) return false;
+    }
     colored += cost[t];
   }
-  return free.length >= colored + (cost.generic || 0);
+  return src.length >= colored + (cost.generic || 0);
 }
 
 function pay(pl, cost) {
+  const src = energySources(pl);
+  const used = new Set();
+  const take = s => { used.add(s); s.ref.tapped = true; };
   for (const t in cost) {
     if (t === 'generic') continue;
     let n = cost[t];
-    for (const e of pl.energies) if (n > 0 && !e.tapped && e.type === t) { e.tapped = true; n--; }
+    for (const s of src) if (n > 0 && !used.has(s) && s.type === t) { take(s); n--; }
+    for (const s of src) if (n > 0 && !used.has(s) && s.type === 'any') { take(s); n--; }
   }
   let n = cost.generic || 0;
-  while (n > 0) {
-    const free = untapped(pl);
-    if (!free.length) break;
-    // Gasta primero el tipo del que más energía libre queda
-    const counts = {};
-    free.forEach(e => { counts[e.type] = (counts[e.type] || 0) + 1; });
-    free.sort((a, b) => counts[b.type] - counts[a.type]);
-    free[0].tapped = true;
-    n--;
-  }
+  const rest = src.filter(s => !used.has(s));
+  const counts = {};
+  rest.forEach(s => { counts[s.type] = (counts[s.type] || 0) + 1; });
+  // primero cartas de Energía (del tipo más abundante); los Pokémon y la energía comodín, al final
+  rest.sort((x, y) => (x.creature - y.creature) || ((x.type === 'any') - (y.type === 'any')) || (counts[y.type] - counts[x.type]));
+  for (const s of rest) if (n > 0) { take(s); n--; }
 }
 
 function energySummary(pl) {
@@ -127,6 +153,14 @@ function energySummary(pl) {
     s[e.type] = s[e.type] || { total: 0, free: 0 };
     s[e.type].total++;
     if (!e.tapped) s[e.type].free++;
+  }
+  s.creatures = { total: 0, free: 0 };
+  for (const c of pl.board) {
+    const p = CARDS[c.id].passive;
+    if (p && p.energy) {
+      s.creatures.total++;
+      if (!c.tapped && !c.sick) s.creatures.free++;
+    }
   }
   return s;
 }
@@ -206,6 +240,7 @@ function castCard(g, pIdx, handUid, choice = {}) {
     pl.hand.splice(i, 1);
     pl.energies.push({ uid: inst.uid, id: inst.id, type: card.type, tapped: false });
     g.energyPlayed = true;
+    fx(g, { t: 'energy', p: pIdx });
     log(g, `${who} ${card.name}.`, 'energy');
     return true;
   }
@@ -223,6 +258,7 @@ function castCard(g, pIdx, handUid, choice = {}) {
       creature.id = card.id;
       creature.damage = 0;
       creature.frozen = false;
+      fx(g, { t: 'evolve', uid: creature.uid });
       log(g, `${pIdx === 0 ? 'Tu' : 'El'} ${prev} evoluciona a <b>${card.name}</b>!`, 'evolve');
       if (pIdx === 0) g.emit('evolve', { stage: card.stage, type: card.type });
     } else {
@@ -232,6 +268,7 @@ function castCard(g, pIdx, handUid, choice = {}) {
         damage: 0, cAtk: 0, cDef: 0, tAtk: 0, tDef: 0, dead: false,
       };
       pl.board.push(creature);
+      fx(g, { t: 'enter', uid: creature.uid });
       log(g, `${who} <b>${card.name}</b>.`, 'play');
     }
     if (pIdx === 0) g.emit('playPokemon', { type: card.type });
@@ -257,16 +294,18 @@ function targetName(g, t) {
 function damagePlayer(g, idx, n, srcIdx) {
   if (n <= 0) return;
   g.players[idx].life -= n;
+  fx(g, { t: 'pdmg', idx, n });
   if (idx === 1 && srcIdx === 0) g.emit('damagePlayer', {}, n);
 }
 
 function damageCreature(g, c, n) {
   if (n <= 0 || !c) return;
   c.damage += n;
+  fx(g, { t: 'dmg', uid: c.uid, n });
 }
 
 function gainLife(g, idx, n) {
-  if (n > 0) g.players[idx].life += n;
+  if (n > 0) { g.players[idx].life += n; fx(g, { t: 'heal', idx, n }); }
 }
 
 function drawCards(g, idx, n) {
@@ -305,19 +344,23 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
         break;
       case 'freeze':
         tc.tapped = true; tc.frozen = true;
+        fx(g, { t: 'freeze', uid: tc.uid });
         log(g, `${CARDS[tc.id].name} queda congelado ❄️.`);
         break;
       case 'tap':
         tc.tapped = true;
-        log(g, `${CARDS[tc.id].name} queda girado.`);
+        fx(g, { t: 'sleep', uid: tc.uid });
+        log(g, `${CARDS[tc.id].name} se duerme 💤.`);
         break;
       case 'bounce': bounce(g, tc); break;
       case 'buff':
         tc.tAtk += e.atk; tc.tDef += e.def;
+        fx(g, { t: 'buff', uid: tc.uid });
         log(g, `${CARDS[tc.id].name} obtiene +${e.atk}/+${e.def} este turno.`);
         break;
       case 'counters':
         tc.cAtk += e.atk; tc.cDef += e.def;
+        fx(g, { t: 'buff', uid: tc.uid });
         log(g, `${CARDS[tc.id].name} obtiene +${e.atk}/+${e.def} permanente.`);
         break;
       case 'draw': drawCards(g, pIdx, e.n); break;
@@ -364,15 +407,21 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
         log(g, `${srcCard.name} inflige ${e.n} de daño a ${opp(pIdx) === 0 ? 'ti' : foe.name}.`, 'dmg');
         break;
       case 'tapEnemies':
-        foe.board.forEach(c => { c.tapped = true; });
-        log(g, 'Todos los Pokémon rivales quedan girados.');
+        foe.board.forEach(c => { c.tapped = true; fx(g, { t: 'sleep', uid: c.uid }); });
+        log(g, 'Todos los Pokémon rivales se duermen 💤.');
         break;
+      case 'tapRandomEnemy': {
+        const awake = shuffle(foe.board.filter(c => !c.tapped)).slice(0, e.n);
+        awake.forEach(c => { c.tapped = true; fx(g, { t: 'sleep', uid: c.uid }); });
+        if (awake.length) log(g, `${awake.map(c => CARDS[c.id].name).join(' y ')} se duerme${awake.length > 1 ? 'n' : ''} 💤.`);
+        break;
+      }
       case 'buffAll':
-        me.board.forEach(c => { c.tAtk += e.atk; c.tDef += e.def; });
+        me.board.forEach(c => { c.tAtk += e.atk; c.tDef += e.def; fx(g, { t: 'buff', uid: c.uid }); });
         log(g, `Los Pokémon de ${pIdx === 0 ? 'tu equipo' : me.name} obtienen +${e.atk}/+${e.def}.`);
         break;
       case 'countersAll':
-        me.board.forEach(c => { c.cAtk += e.atk; c.cDef += e.def; });
+        me.board.forEach(c => { c.cAtk += e.atk; c.cDef += e.def; fx(g, { t: 'buff', uid: c.uid }); });
         log(g, `Los Pokémon de ${pIdx === 0 ? 'tu equipo' : me.name} obtienen +${e.atk}/+${e.def} permanente.`);
         break;
     }
@@ -382,6 +431,7 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
 function bounce(g, c) {
   const pl = g.players[c.owner];
   pl.board.splice(pl.board.indexOf(c), 1);
+  fx(g, { t: 'bounce', uid: c.uid });
   pl.hand.push({ uid: UID_SEQ++, id: c.id });
   c.under.forEach(id => pl.discard.push(id));
   log(g, `${CARDS[c.id].name} vuelve a la mano.`);
@@ -416,6 +466,7 @@ function die(g, c) {
   const i = pl.board.indexOf(c);
   if (i < 0) return;
   pl.board.splice(i, 1);
+  fx(g, { t: 'ko', uid: c.uid });
   const card = CARDS[c.id];
   c.under.forEach(id => pl.discard.push(id));
   pl.discard.push(c.id);
@@ -441,13 +492,30 @@ function startTurn(g) {
     c.sick = false;
   });
   log(g, `— Turno ${g.turn}: ${g.active === 0 ? 'tu turno' : pl.name} —`, 'turn');
+  fx(g, { t: 'turn', idx: g.active });
   if (g.turn > 1) drawCards(g, g.active, 1);
+  runPassives(g, 'startTurn');
   checkState(g);
+}
+
+function runPassives(g, when) {
+  const pl = g.players[g.active];
+  for (const c of [...pl.board]) {
+    const card = CARDS[c.id];
+    const p = card.passive;
+    if (!p || !p[when] || !pl.board.includes(c) || g.winner !== null) continue;
+    fx(g, { t: 'passive', uid: c.uid });
+    log(g, `♾️ ${card.name} usa ${p.name}.`, 'passive');
+    resolveEffects(g, g.active, p[when], null, card);
+    checkState(g);
+  }
 }
 
 function endTurn(g) {
   if (g.winner !== null) return;
   const pl = g.players[g.active];
+  runPassives(g, 'endTurn');
+  if (g.winner !== null) return;
   for (const p of g.players) p.board.forEach(c => { c.damage = 0; c.tAtk = 0; c.tDef = 0; });
   while (pl.hand.length > HAND_LIMIT) {
     // descarta la carta más cara
@@ -463,7 +531,7 @@ function endTurn(g) {
 
 /* ---------------- Combate ---------------- */
 function canAttack(g, c) {
-  return !c.tapped && !c.sick && getAtk(g, c) > 0;
+  return !isSupport(c) && !c.tapped && !c.sick && getAtk(g, c) > 0;
 }
 function canBlock(g, blocker, attacker) {
   if (blocker.tapped) return false;

@@ -41,22 +41,31 @@ function renderCard(id, opts = {}) {
   if (opts.cls) cls.push(opts.cls);
   const t = TYPES[c.type];
 
-  let typeLine = kindLabel(c) + ' · ' + t.name;
-  if (c.kind === 'pokemon' && c.evo) typeLine = `${kindLabel(c)} · ${t.name}`;
-  const evoNote = c.kind === 'pokemon' && c.evo ? `<div class="evo-note">Evoluciona de ${CARDS[c.evo].name}</div>` : '';
+  const typeLine = `${kindLabel(c)} · ${t.icon} ${t.name}`;
+  const evoNote = c.kind === 'pokemon' && c.evo ? `<div class="evo-note">⤴ Evoluciona de <b>${CARDS[c.evo].name}</b></div>` : '';
 
-  let stats = '';
+  // Estadísticas: ⚔️ ATK y ❤️ PS (vida)
+  let statBar = '', hpBar = '';
   if (c.kind === 'pokemon') {
     const atk = opts.atk !== undefined ? opts.atk : c.atk;
-    const def = opts.def !== undefined ? opts.def : c.def;
+    const maxHp = opts.def !== undefined ? opts.def : c.def;
+    const hp = opts.hp !== undefined ? opts.hp : maxHp;
     const atkCls = atk > c.atk ? 'up' : atk < c.atk ? 'down' : '';
-    const defCls = def > c.def ? 'up' : def < c.def ? 'down' : '';
-    stats = `<div class="stats"><span class="${atkCls}">${atk}</span>/<span class="${defCls}">${def}</span></div>`;
+    const hpCls = hp < maxHp ? 'hurt' : maxHp > c.def ? 'up' : maxHp < c.def ? 'down' : '';
+    const atkBox = c.support
+      ? '<span class="st st-atk support" title="Pokémon de apoyo: no ataca"><small>APOYO</small></span>'
+      : `<span class="st st-atk ${atkCls}" title="Ataque: daño que inflige"><b>${atk}</b><small>ATK</small></span>`;
+    const hpBox = `<span class="st st-hp ${hpCls}" title="Puntos de Salud: daño que aguanta"><b>${hp}</b>${hp < maxHp ? `<i>/${maxHp}</i>` : ''}<small>PS</small></span>`;
+    statBar = `<div class="stat-bar">${atkBox}${hpBox}</div>`;
+    if (size === 'sm') {
+      const pct = Math.max(0, Math.min(100, hp / Math.max(1, maxHp) * 100));
+      hpBar = `<div class="hp-bar"><div class="${pct <= 34 ? 'low' : pct <= 67 ? 'mid' : ''}" style="width:${pct}%"></div></div>`;
+    }
   }
   const rar = c.rarity ? RARITIES[c.rarity] : null;
   const foot = c.kind === 'energia'
     ? '<div class="card-foot"><span class="rar-tag">Energía básica</span></div>'
-    : `<div class="card-foot"><span class="rar-tag" title="${rar.name}"><span class="rar-sym">${rar.symbol}</span> ${SETS[c.set].code} ${String(c.number).padStart(3, '0')}/${c.setTotal}</span>${stats}</div>`;
+    : `<div class="card-foot"><span class="rar-tag" title="${rar.name}"><span class="rar-sym">${rar.symbol}</span> ${rar.name}</span><span class="set-tag">${SETS[c.set].code} ${String(c.number).padStart(3, '0')}/${c.setTotal}</span></div>`;
 
   const exBadge = c.ex ? '<span class="ex-badge">EX</span>' : '';
   const shinyBadge = c.shiny ? '<span class="shiny-badge">✨</span>' : '';
@@ -64,13 +73,15 @@ function renderCard(id, opts = {}) {
   const art = c.img
     ? `<img class="art-img ${c.imgItem ? 'item' : ''}" src="${c.img}" alt="${c.name}" loading="lazy" draggable="false" onerror="this.parentNode.classList.add('img-failed')"><span class="art-emoji fallback">${emoji}</span>`
     : `<span class="art-emoji">${emoji}</span>`;
+  const flavor = c.flavor ? `<div class="flavor ${c.text ? 'extra' : ''}">${c.flavor}</div>` : '';
 
   return `<div class="${cls.join(' ')}" data-id="${c.id}" ${opts.attrs || ''} style="--tc:${t.color}">
     <div class="card-frame">
-      <div class="card-head"><span class="card-name">${c.name}</span><span class="card-cost">${costPips(c)}</span></div>
-      <div class="card-art">${art}<span class="art-type">${t.icon}</span>${exBadge}${shinyBadge}<div class="holo"></div></div>
+      <div class="card-head"><span class="card-name">${c.name}</span><span class="card-cost" title="Coste en energía">${costPips(c)}</span></div>
+      <div class="card-art">${art}<span class="art-type" title="Tipo ${t.name}">${t.icon}</span>${exBadge}${shinyBadge}<div class="holo"></div></div>
+      ${statBar}${hpBar}
       <div class="card-typeline">${typeLine}</div>
-      <div class="card-text">${kwLine(c, false)}${c.text ? `<div class="ability">${c.text}</div>` : ''}${evoNote}</div>
+      <div class="card-text">${kwLine(c, false)}${c.text || ''}${evoNote}${flavor}</div>
       ${kwLine(c, true)}
       ${foot}
     </div>
@@ -78,9 +89,29 @@ function renderCard(id, opts = {}) {
   </div>`;
 }
 
+/* ---------- Efecto 3D y brillo que sigue al ratón ---------- */
+let tiltEl = null;
+function initTilt() {
+  const selector = '.hand-card .card, .coll-item .card, .pool-item .card, .flip-card.flipped .card, .starter .card, #cast-show .card';
+  const reset = el => { el.classList.remove('tilting'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); };
+  document.addEventListener('pointermove', e => {
+    const card = e.target.closest && e.target.closest(selector);
+    if (card !== tiltEl) { if (tiltEl) reset(tiltEl); tiltEl = card; }
+    if (!card || card.classList.contains('locked')) return;
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    card.style.setProperty('--rx', ((0.5 - y) * 18).toFixed(1) + 'deg');
+    card.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(1) + 'deg');
+    card.style.setProperty('--mx', (x * 100).toFixed(0) + '%');
+    card.style.setProperty('--my', (y * 100).toFixed(0) + '%');
+    card.classList.add('tilting');
+  });
+}
+
 /* ---------- Vista ampliada al pasar el ratón ---------- */
 let previewEl = null;
 function initPreview() {
+  initTilt();
   previewEl = document.createElement('div');
   previewEl.id = 'preview';
   document.body.appendChild(previewEl);

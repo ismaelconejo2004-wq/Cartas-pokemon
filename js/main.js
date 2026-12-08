@@ -33,7 +33,7 @@ const App = {
     root.className = 'view-' + view;
     switch (view) {
       case 'inicio': renderHome(root); break;
-      case 'jugar': App.inGame && GameUI.g ? renderGame(root) : renderPlaySetup(root); break;
+      case 'jugar': App.inGame && GameUI.g ? rerender() : renderPlaySetup(root); break;
       case 'sobres': renderPacks(root); break;
       case 'coleccion': renderCollection(root); break;
       case 'mazo': renderDeck(root); break;
@@ -122,7 +122,8 @@ function rulesHTML() {
           <div>
             <h4>Tipos de carta</h4>
             <p><b>Energía</b>: se gira para pagar costes. Los símbolos de tipo exigen energía de ese tipo; el número se paga con cualquiera.</p>
-            <p><b>Pokémon</b>: criaturas con Ataque/Defensa. Mueren si reciben daño igual o mayor a su Defensa. No pueden atacar el turno que entran (salvo con Prisa).</p>
+            <p><b>Pokémon</b>: tienen <b>⚔️ ATK</b> (daño que hacen) y <b>❤️ PS</b> (vida). Caen K.O. si reciben tanto daño como sus PS. No pueden atacar el turno que entran (salvo con Prisa).</p>
+            <p><b>Pokémon de apoyo 🛡️</b>: no atacan, pero tienen una habilidad <b>♾️ pasiva</b> que funciona mientras estén en juego (curarte, mejorar a tus Pokémon, dar energía…). Sí pueden bloquear.</p>
             <p><b>Evoluciones</b> (Fase 1 y 2): se juegan encima de su preevolución. Curan su daño y pueden atacar si la preevolución ya podía.</p>
             <p><b>Movimientos (MT)</b> y <b>Entrenadores</b>: efectos de un solo uso.</p>
             <p><b>Pokémon EX</b>: muy poderosos, pero si caen su entrenador pierde 3 PV.</p>

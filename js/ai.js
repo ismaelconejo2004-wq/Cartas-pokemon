@@ -93,9 +93,30 @@ function generateAIDeck(difficulty) {
 }
 
 /* ---------------- Valoraciones ---------------- */
+function passiveValue(g, pIdx, card) {
+  const p = card.passive;
+  if (!p) return 0;
+  const me = g.players[pIdx];
+  let v = 0;
+  if (p.aura) {
+    const n = p.aura.side === 'enemy' ? g.players[opp(pIdx)].board.length : me.board.length;
+    v += Math.max(1, n) * (Math.abs(p.aura.atk) * 1.5 + p.aura.def * 1.2);
+  }
+  for (const e of [...(p.startTurn || []), ...(p.endTurn || [])]) {
+    if (e.do === 'gain') v += e.n * (me.life < 12 ? 2.5 : 1.5);
+    else if (e.do === 'damageEnemyPlayer') v += e.n * 3;
+    else if (e.do === 'damageEnemies') v += e.n * 2;
+    else if (e.do === 'draw') v += e.n * 5;
+    else if (e.do === 'tapRandomEnemy') v += e.n * 2.5;
+  }
+  if (p.energy) v += me.energies.length < 6 ? 5 : 2;
+  return v;
+}
+
 function creatureValue(g, c) {
   const card = CARDS[c.id];
-  return getAtk(g, c) * 1.2 + getDef(g, c) + card.kw.length * 1.2 + (card.ex ? 3 : 0) + costTotal(card.cost) * 0.5;
+  return getAtk(g, c) * 1.2 + getDef(g, c) + card.kw.length * 1.2 + (card.ex ? 3 : 0) + costTotal(card.cost) * 0.5 +
+    passiveValue(g, c.owner, card) * 0.5;
 }
 
 function bestTargetFor(g, pIdx, effect) {
@@ -164,7 +185,7 @@ function evaluateCast(g, pIdx, inst) {
   for (const e of effects) if (!e.target) value += untargetedValue(g, pIdx, e);
 
   if (card.kind === 'pokemon') {
-    value += 6 + card.atk * 1.2 + card.def + card.kw.length * 1.5 + costTotal(card.cost);
+    value += 6 + card.atk * 1.2 + card.def + card.kw.length * 1.5 + costTotal(card.cost) + passiveValue(g, pIdx, card);
     if (card.evo) {
       const bases = evoBases(g, pIdx, card);
       // evoluciona preferentemente al que puede atacar o está más dañado

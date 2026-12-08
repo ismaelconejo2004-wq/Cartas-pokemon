@@ -11,6 +11,7 @@ const GameUI = {
   pickBlocker: null,
   busy: false,
   blockResolver: null,
+  seenHand: new Set(),
   difficulty: 'normal',
   rival: null,
   finished: false,
@@ -45,41 +46,65 @@ function startGame(difficulty) {
   g.emit = (name, payload, amount = 1) => State.track(name, payload, amount, true);
   Object.assign(GameUI, {
     g, sel: null, attackers: new Set(), blocks: {}, pickBlocker: null, busy: false,
-    blockResolver: null, difficulty, rival: { ...rival, types: aiDeck.types }, finished: false,
+    blockResolver: null, difficulty, rival: { ...rival, types: aiDeck.types }, finished: false, seenHand: new Set(),
   });
   App.inGame = true;
   App.show('jugar');
-  if (g.active === 1) runAITurn();
+  const go = () => { if (g.active === 1) runAITurn(); };
+  if (!State.data.seenGuide) {
+    State.data.seenGuide = true;
+    State.save();
+    showGuide(go);
+  } else go();
 }
 
 /* ---------------- Render del tablero ---------------- */
+function statusOf(g, c, blockerOf) {
+  if (blockerOf[c.uid]) return null; // lo indica la etiqueta de bloqueo
+  if (c.frozen) return ['❄️ Congelado', 'frozen'];
+  if (g.combat && g.combat.attackers.some(a => a.uid === c.uid)) return ['⚔️ Atacando', 'attacking'];
+  if (c.tapped) return ['💤 Agotado', 'tired'];
+  if (c.sick && c.owner === g.active && !isSupport(c)) return ['🆕 Recién llegado', 'new'];
+  return null;
+}
+
 function renderGame(root) {
   const G = GameUI, g = G.g;
   if (!g) return renderPlaySetup(root);
   const me = g.players[0], foe = g.players[1];
-  const myTurn = g.active === 0 && !g.winner;
+  const myTurn = g.active === 0 && g.winner === null;
   const mode = G.sel && G.sel.mode;
 
   const targetSet = new Set();
-  let playerTargets = new Set();
-  if (mode === 'target') {
-    G.sel.targets.forEach(t => t.type === 'creature' ? targetSet.add(t.uid) : playerTargets.add(t.idx));
-  }
+  const playerTargets = new Set();
+  if (mode === 'target') G.sel.targets.forEach(t => t.type === 'creature' ? targetSet.add(t.uid) : playerTargets.add(t.idx));
   if (mode === 'evoBase') G.sel.bases.forEach(b => targetSet.add(b.uid));
 
+  // Emparejamientos de combate (atacante -> bloqueador) y su resultado previsto
   const combatAtk = new Map();
   if (g.combat) g.combat.attackers.forEach(a => combatAtk.set(a.uid, a));
-  const humanBlocks = mode === 'block' ? G.blocks : null;
+  const pairs = {}; // attackerUid -> blockerUid
+  if (mode === 'block') Object.assign(pairs, G.blocks);
+  else if (g.combat) g.combat.attackers.forEach(a => { if (a.blocker) pairs[a.uid] = a.blocker; });
   const blockerOf = {};
-  if (humanBlocks) for (const a in humanBlocks) blockerOf[humanBlocks[a]] = +a;
-  else if (g.combat) g.combat.attackers.forEach(a => { if (a.blocker) blockerOf[a.blocker] = a.uid; });
+  const outcome = {}; // uid -> {dies, weak}
+  for (const au in pairs) {
+    const a = findCreature(g, +au), b = findCreature(g, pairs[au]);
+    if (!a || !b) continue;
+    blockerOf[b.uid] = a.uid;
+    const r = simulateFight(g, a, b);
+    outcome[a.uid] = { dies: r.attDies, weak: isWeak(CARDS[b.id], CARDS[a.id]) && getAtk(g, b) > 0 };
+    outcome[b.uid] = { dies: r.blkDies, weak: isWeak(CARDS[a.id], CARDS[b.id]) };
+  }
 
   const creatureHTML = c => {
     const cls = ['creature'];
     if (c.tapped) cls.push('tapped');
+    if (c.frozen) cls.push('frozen');
+    if (isSupport(c)) cls.push('is-support');
     if (targetSet.has(c.uid)) cls.push('targetable');
     if (mode === 'attack' && c.owner === 0 && canAttack(g, c)) cls.push('can-act');
-    if (G.attackers.has(c.uid) && mode === 'attack') cls.push('selected');
+    if (mode === 'attack' && G.attackers.has(c.uid)) cls.push('selected');
     if (combatAtk.has(c.uid)) cls.push('attacking');
     if (blockerOf[c.uid]) cls.push('blocking');
     if (mode === 'block') {
@@ -91,89 +116,99 @@ function renderGame(root) {
       }
     }
     const atk = getAtk(g, c), def = getDef(g, c);
-    const badges = [];
-    if (c.sick && c.owner === g.active) badges.push('<span class="st" title="Acaba de entrar: no puede atacar este turno">💤</span>');
-    if (c.frozen) badges.push('<span class="st" title="Congelado">❄️</span>');
-    if (combatAtk.has(c.uid)) badges.push('<span class="st" title="Atacando">⚔️</span>');
+    const st = statusOf(g, c, blockerOf);
+    let tags = st ? `<div class="status-line ${st[1]}">${st[0]}</div>` : '';
     if (blockerOf[c.uid]) {
       const a = findCreature(g, blockerOf[c.uid]);
-      badges.push(`<span class="st" title="Bloquea a ${a ? CARDS[a.id].name : ''}">🛡️</span>`);
+      tags = `<div class="status-line block">🛡️ Bloquea a ${a ? CARDS[a.id].name : ''}</div>`;
     }
-    const dmg = c.damage > 0 ? `<div class="dmg-badge">-${c.damage}</div>` : '';
-    const evo = c.under.length ? `<div class="evo-stack" title="Evolucionado desde ${c.under.map(i => CARDS[i].name).join(' → ')}">${'▮'.repeat(c.under.length)}</div>` : '';
-    let blockInfo = '';
-    if (blockerOf[c.uid]) {
-      const a = findCreature(g, blockerOf[c.uid]);
-      if (a) blockInfo = `<div class="block-tag">🛡️ ${CARDS[a.id].name}</div>`;
-    }
+    const o = outcome[c.uid];
+    const pred = o ? `<div class="predict ${o.dies ? 'dies' : 'lives'}">${o.weak ? '<span class="weak">×2</span>' : ''}${o.dies ? '💀 Caerá' : '✔ Resiste'}</div>` : '';
+    const evo = c.under.length ? `<div class="evo-stack" title="Evolucionado desde ${c.under.map(i => CARDS[i].name).join(' → ')}">${c.under.map(() => '◆').join('')}</div>` : '';
     return `<div class="${cls.join(' ')}" data-creature="${c.uid}">
-      ${renderCard(c.id, { size: 'sm', atk, def })}
-      <div class="badges">${badges.join('')}</div>${dmg}${evo}${blockInfo}
+      ${renderCard(c.id, { size: 'sm', atk, def, hp: def - c.damage })}
+      ${pred}${evo}${tags}
     </div>`;
   };
 
   const energyHTML = pl => {
     const s = energySummary(pl);
     const chips = COLOR_TYPES.filter(t => s[t]).map(t =>
-      `<span class="energy-chip" style="--tc:${TYPES[t].color}" title="Energía ${TYPES[t].name}: ${s[t].free} libres de ${s[t].total}">${TYPES[t].icon} <b>${s[t].free}</b>/${s[t].total}</span>`).join('');
-    return chips || '<span class="muted small">Sin energía</span>';
+      `<span class="energy-chip" style="--tc:${TYPES[t].color}" title="Energía ${TYPES[t].name}: ${s[t].free} disponibles de ${s[t].total}">${TYPES[t].icon}<span class="pips">${'<i class="on"></i>'.repeat(s[t].free)}${'<i></i>'.repeat(s[t].total - s[t].free)}</span></span>`).join('');
+    const extra = s.creatures.total ? `<span class="energy-chip extra" title="Pokémon de apoyo que sirven como energía">✨<span class="pips">${'<i class="on"></i>'.repeat(s.creatures.free)}${'<i></i>'.repeat(s.creatures.total - s.creatures.free)}</span></span>` : '';
+    return chips + extra || '<span class="muted small">Sin energía</span>';
   };
 
   const playerPanel = (pl, idx) => {
     const isTarget = playerTargets.has(idx);
     const avatar = idx === 0 ? '🧑' : G.rival.avatar;
     const types = idx === 1 ? G.rival.types.map(t => TYPES[t].icon).join('') : '';
+    const pct = Math.max(0, Math.min(100, pl.life / START_LIFE * 100));
     return `<div class="player-panel ${idx === g.active ? 'active' : ''} ${isTarget ? 'targetable' : ''}" data-player="${idx}">
       <div class="avatar">${avatar}</div>
       <div class="pinfo">
-        <div class="pname">${idx === 0 ? 'Tú' : pl.name} ${types}</div>
-        <div class="life ${pl.life <= 5 ? 'low' : ''}">❤️ ${pl.life}</div>
-        <div class="pmeta">🂠 Mazo ${pl.deck.length} · ✋ ${pl.hand.length} · 🗑️ ${pl.discard.length}</div>
+        <div class="pname">${idx === 0 ? 'Tú' : pl.name} ${types}${idx === g.active && g.winner === null ? '<span class="turn-dot">● su turno</span>'.replace('su turno', idx === 0 ? 'tu turno' : 'su turno') : ''}</div>
+        <div class="life-row"><span class="life ${pl.life <= 5 ? 'low' : ''}">❤️ ${pl.life}</span><div class="life-bar"><div style="width:${pct}%"></div></div></div>
+        <div class="pmeta" title="Cartas en mazo · en mano · descartadas">🂠 ${pl.deck.length} mazo · ✋ ${pl.hand.length} mano · 🗑️ ${pl.discard.length}</div>
       </div>
       <div class="energies">${energyHTML(pl)}</div>
     </div>`;
   };
 
-  const handHTML = me.hand.map(inst => {
-    const playable = myTurn && !G.busy && !mode && canCast(g, 0, inst);
+  const n = me.hand.length;
+  const handHTML = me.hand.map((inst, i) => {
+    const playable = myTurn && !G.busy && !mode && g.phase === 'main' && canCast(g, 0, inst);
     const pending = G.sel && G.sel.inst && G.sel.inst.uid === inst.uid;
-    return `<div class="hand-card ${playable ? 'playable' : ''} ${pending ? 'pending' : ''}" data-hand="${inst.uid}">${renderCard(inst.id, { size: 'md' })}</div>`;
+    const off = i - (n - 1) / 2;
+    const fresh = !G.seenHand.has(inst.uid);
+    G.seenHand.add(inst.uid);
+    const why = myTurn && !G.busy && !mode && g.phase === 'main' && !playable ? `<div class="why">${whyShort(g, inst)}</div>` : '';
+    return `<div class="hand-card ${playable ? 'playable' : ''} ${pending ? 'pending' : ''} ${fresh ? 'fresh' : ''}" data-hand="${inst.uid}" style="--rot:${(off * 3).toFixed(1)}deg;--lift:${(Math.abs(off) * Math.abs(off) * 2.2).toFixed(1)}px;--i:${i}">${renderCard(inst.id, { size: 'md' })}${why}</div>`;
   }).join('');
 
   const foeHand = foe.hand.map(() => renderCard(null, { hidden: true, size: 'xs' })).join('');
 
-  // Barra central: fase, aviso y botones
-  let phase = '', prompt = '', buttons = '';
+  // Barra central: pasos del turno, indicación y botones
+  let phase = '', prompt = '', buttons = '', steps = '';
   if (g.winner !== null) {
     phase = g.winner === 0 ? '🏆 ¡Victoria!' : '💀 Derrota';
   } else if (g.active === 1) {
     phase = `Turno de ${foe.name}`;
     if (mode === 'block') {
       prompt = G.pickBlocker
-        ? 'Ahora haz clic en el atacante que quieres bloquear.'
-        : '¡Te atacan! Elige un Pokémon tuyo enderezado y luego el atacante a bloquear.';
+        ? '<b>2.</b> Ahora haz clic en el <b>atacante</b> (borde naranja) que quieres frenar.'
+        : '<b>¡Te atacan!</b> <b>1.</b> Haz clic en un Pokémon tuyo (borde azul) para bloquear. Si no bloqueas, el daño va a tus PV.';
       const incoming = g.combat.attackers.filter(a => !G.blocks[a.uid]).reduce((s, a) => s + getAtk(g, findCreature(g, a.uid)), 0);
-      buttons = `<span class="muted small">Daño sin bloquear: <b>${incoming}</b></span><button class="btn primary" data-act="confirm-blocks">Confirmar bloqueos</button>`;
-    } else prompt = '<span class="thinking">El rival está pensando…</span>';
+      buttons = `<span class="incoming ${incoming >= me.life ? 'lethal' : ''}">Recibirás <b>${incoming}</b> de daño</span><button class="btn primary" data-act="confirm-blocks">✔ Confirmar bloqueos</button>`;
+    } else prompt = '<span class="thinking">El rival está pensando</span>';
   } else {
-    phase = `Tu turno · ${g.attacked ? 'Fase principal 2' : 'Fase principal'}`;
+    const hasEnergyInHand = me.hand.some(c => CARDS[c.id].kind === 'energia');
+    const anyAttack = !g.attacked && me.board.some(c => canAttack(g, c));
+    const step = (icon, label, state) => `<span class="step ${state}">${icon} ${label}</span>`;
+    steps = `<div class="steps">
+      ${step('⚡', 'Energía', g.energyPlayed ? 'done' : hasEnergyInHand ? 'now' : 'skip')}
+      ${step('🃏', 'Jugar cartas', g.attacked ? 'done' : 'now')}
+      ${step('⚔️', 'Atacar', g.attacked ? 'done' : anyAttack ? 'now' : 'skip')}
+      ${step('⏭', 'Fin', 'next')}
+    </div>`;
+    phase = 'Tu turno';
     if (mode === 'target') {
-      prompt = `Elige objetivo para <b>${CARDS[G.sel.inst.id].name}</b>: ${describeEffect(G.sel.effect)}`;
+      prompt = `🎯 Elige objetivo para <b>${CARDS[G.sel.inst.id].name}</b> (brillan en amarillo): ${describeEffect(G.sel.effect)}`;
       buttons = '<button class="btn" data-act="cancel">Cancelar</button>';
     } else if (mode === 'evoBase') {
-      prompt = `¿Qué Pokémon evoluciona a <b>${CARDS[G.sel.inst.id].name}</b>?`;
+      prompt = `⤴ ¿Qué Pokémon evoluciona a <b>${CARDS[G.sel.inst.id].name}</b>?`;
       buttons = '<button class="btn" data-act="cancel">Cancelar</button>';
     } else if (mode === 'attack') {
-      prompt = 'Elige los Pokémon que atacarán (clic para marcar/desmarcar).';
-      buttons = `<button class="btn" data-act="cancel">Cancelar</button><button class="btn" data-act="all-attack">Todos</button><button class="btn danger" data-act="confirm-attack">⚔️ Atacar (${G.attackers.size})</button>`;
+      prompt = 'Haz clic en tus Pokémon (borde azul) para elegir quién ataca. El rival decidirá si bloquea.';
+      buttons = `<button class="btn" data-act="cancel">Cancelar</button><button class="btn" data-act="all-attack">Todos</button><button class="btn danger" data-act="confirm-attack">⚔️ Atacar con ${G.attackers.size}</button>`;
     } else if (g.combat) {
-      prompt = 'Resolviendo combate…';
+      prompt = '⚔️ ¡Combate!';
     } else if (!G.busy) {
-      const anyAttack = !g.attacked && me.board.some(c => canAttack(g, c));
-      prompt = !g.energyPlayed && me.hand.some(c => CARDS[c.id].kind === 'energia')
-        ? 'Puedes jugar 1 energía por turno. Las cartas jugables brillan.'
-        : 'Juega cartas de tu mano, ataca o termina el turno.';
-      buttons = `${anyAttack ? '<button class="btn danger" data-act="attack">⚔️ Combate</button>' : ''}<button class="btn primary" data-act="end-turn">Terminar turno ⏭</button>`;
+      if (!g.energyPlayed && hasEnergyInHand) prompt = '👉 Empieza jugando <b>1 Energía</b>. Las cartas que puedes jugar brillan en <span class="green">verde</span>.';
+      else if (me.hand.some(c => canCast(g, 0, c))) prompt = '👉 Juega las cartas que brillan en <span class="green">verde</span>' + (anyAttack ? ' y luego pulsa <b>Atacar</b>.' : '.');
+      else if (anyAttack) prompt = '👉 Pulsa <b>Atacar</b> para lanzar a tus Pokémon contra el rival.';
+      else prompt = '👉 No puedes hacer nada más: pulsa <b>Terminar turno</b>.';
+      buttons = `${anyAttack ? '<button class="btn danger" data-act="attack">⚔️ Atacar</button>' : ''}<button class="btn primary ${!anyAttack && !me.hand.some(c => canCast(g, 0, c)) ? 'glow' : ''}" data-act="end-turn">Terminar turno ⏭</button>`;
     }
   }
 
@@ -182,22 +217,23 @@ function renderGame(root) {
   root.innerHTML = `
   <div class="game ${mode ? 'mode-' + mode : ''}">
     <div class="table">
-      <div class="opp-hand">${foeHand}</div>
+      <div class="opp-hand" title="Cartas en la mano del rival">${foeHand}</div>
       ${playerPanel(foe, 1)}
-      <div class="board foe-board">${foe.board.map(creatureHTML).join('') || '<div class="empty-board">Sin Pokémon en juego</div>'}</div>
+      <div class="board foe-board"><div class="board-label">Pokémon rivales</div>${foe.board.map(creatureHTML).join('') || '<div class="empty-board">El rival no tiene Pokémon</div>'}</div>
       <div class="center-bar">
         <div class="phase">${phase}</div>
+        ${steps}
         <div class="prompt">${prompt}</div>
         <div class="actions">${buttons}</div>
       </div>
-      <div class="board my-board">${me.board.map(creatureHTML).join('') || '<div class="empty-board">Juega Pokémon desde tu mano</div>'}</div>
+      <div class="board my-board"><div class="board-label">Tus Pokémon</div>${me.board.map(creatureHTML).join('') || '<div class="empty-board">Juega Pokémon desde tu mano 👇</div>'}</div>
       ${playerPanel(me, 0)}
       <div class="hand">${handHTML}</div>
     </div>
     <aside class="side">
       <div class="side-head">
         <span>Registro</span>
-        <button class="btn small" data-act="surrender">🏳️ Rendirse</button>
+        <span><button class="btn small" data-act="help">❓ Ayuda</button> <button class="btn small" data-act="surrender">🏳️ Rendirse</button></span>
       </div>
       <div class="log" id="game-log">${logHTML}</div>
       <details class="help-box"><summary>Debilidades (daño ×2)</summary>${weaknessTable()}</details>
@@ -222,7 +258,104 @@ function bindGameEvents(root) {
 }
 
 function rerender() {
-  if (App.current === 'jugar') renderGame($('#view'));
+  if (!GameUI.g) return;
+  if (App.current !== 'jugar') { GameUI.g.fx.length = 0; return; }
+  const root = $('#view');
+  // guarda la posición de cada carta para animar las que desaparecen
+  const rects = new Map();
+  $$('[data-creature]', root).forEach(el => rects.set(+el.dataset.creature, { rect: el.getBoundingClientRect(), html: el.querySelector('.card').outerHTML }));
+  $$('[data-player]', root).forEach(el => rects.set('p' + el.dataset.player, { rect: el.getBoundingClientRect() }));
+  renderGame(root);
+  playFx(rects);
+}
+
+/* ---------------- Animaciones ---------------- */
+function playFx(oldRects) {
+  const g = GameUI.g;
+  if (!g || !g.fx) return;
+  const events = g.fx.splice(0);
+  const stack = {};
+  const elOf = uid => $(`[data-creature="${uid}"]`);
+  const rectOf = key => {
+    const el = typeof key === 'number' ? elOf(key) : $(`[data-player="${key.slice(1)}"]`);
+    if (el) return el.getBoundingClientRect();
+    const old = oldRects.get(key);
+    return old ? old.rect : null;
+  };
+  const restart = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  const float = (key, text, kind) => {
+    const r = rectOf(key);
+    if (!r) return;
+    stack[key] = (stack[key] || 0) + 1;
+    const d = document.createElement('div');
+    d.className = 'float-num ' + kind;
+    d.textContent = text;
+    d.style.left = (r.left + r.width / 2) + 'px';
+    d.style.top = (r.top + r.height * 0.4 - stack[key] * 22) + 'px';
+    document.body.appendChild(d);
+    setTimeout(() => d.remove(), 1300);
+  };
+  for (const ev of events) {
+    switch (ev.t) {
+      case 'enter': restart(elOf(ev.uid), 'fx-enter'); break;
+      case 'evolve': restart(elOf(ev.uid), 'fx-evolve'); float(ev.uid, '¡Evoluciona!', 'evo'); break;
+      case 'dmg': restart(elOf(ev.uid), 'fx-hit'); float(ev.uid, '-' + ev.n, 'dmg'); break;
+      case 'pdmg': restart($(`[data-player="${ev.idx}"]`), 'fx-hit'); float('p' + ev.idx, '-' + ev.n + ' ❤️', 'dmg'); break;
+      case 'heal': restart($(`[data-player="${ev.idx}"]`), 'fx-heal'); float('p' + ev.idx, '+' + ev.n + ' ❤️', 'heal'); break;
+      case 'freeze': restart(elOf(ev.uid), 'fx-freeze'); float(ev.uid, '❄️', 'info'); break;
+      case 'sleep': float(ev.uid, '💤', 'info'); break;
+      case 'buff': restart(elOf(ev.uid), 'fx-buff'); break;
+      case 'passive': restart(elOf(ev.uid), 'fx-passive'); float(ev.uid, '♾️', 'info'); break;
+      case 'turn': showTurnBanner(ev.idx); break;
+      case 'ko':
+      case 'bounce': {
+        const old = oldRects.get(ev.uid);
+        if (!old || elOf(ev.uid)) break;
+        const ghost = document.createElement('div');
+        ghost.className = 'ghost ' + (ev.t === 'ko' ? 'ko' : 'bounce');
+        ghost.innerHTML = old.html + (ev.t === 'ko' ? '<div class="ko-stamp">K.O.</div>' : '');
+        Object.assign(ghost.style, { left: old.rect.left + 'px', top: old.rect.top + 'px', width: old.rect.width + 'px', height: old.rect.height + 'px' });
+        document.body.appendChild(ghost);
+        setTimeout(() => ghost.remove(), 1100);
+        break;
+      }
+    }
+  }
+}
+
+function showTurnBanner(idx) {
+  const old = $('.turn-banner');
+  if (old) old.remove();
+  const b = document.createElement('div');
+  b.className = 'turn-banner ' + (idx === 0 ? 'mine' : 'foe');
+  b.innerHTML = idx === 0 ? '⚡ ¡Tu turno!' : `${GameUI.rival ? GameUI.rival.avatar : ''} Turno del rival`;
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), 1500);
+}
+
+// Muestra en grande la carta que se acaba de jugar
+async function showCastCard(id, label, ms = 1100) {
+  const old = $('#cast-show');
+  if (old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'cast-show';
+  d.innerHTML = `<div class="cast-label">${label}</div>${renderCard(id, { size: 'lg' })}`;
+  document.body.appendChild(d);
+  await sleep(ms);
+  d.classList.add('out');
+  await sleep(250);
+  d.remove();
+}
+
+// Los atacantes se lanzan hacia delante antes de resolver el combate
+async function lungeAttackers() {
+  const g = GameUI.g;
+  if (!g.combat) return;
+  g.combat.attackers.forEach(a => {
+    const el = $(`[data-creature="${a.uid}"]`);
+    if (el) { el.classList.remove('fx-lunge'); void el.offsetWidth; el.classList.add('fx-lunge'); }
+  });
+  await sleep(420);
 }
 
 /* ---------------- Interacción ---------------- */
@@ -250,6 +383,14 @@ function onHandClick(uid) {
   proceedTarget(inst, undefined);
 }
 
+function whyShort(g, inst) {
+  const card = CARDS[inst.id];
+  if (card.kind === 'energia') return '1 energía por turno';
+  if (card.evo && !evoBases(g, 0, card).length) return `Necesita ${CARDS[card.evo].name}`;
+  if (!canPay(g.players[0], card.cost)) return 'Falta energía';
+  return 'Sin objetivos';
+}
+
 function whyCantCast(g, inst) {
   const card = CARDS[inst.id];
   if (g.phase !== 'main') return 'Ahora no puedes jugar cartas.';
@@ -273,10 +414,17 @@ function proceedTarget(inst, evoBase) {
   doCast(inst, { evoBase });
 }
 
-function doCast(inst, choice) {
+async function doCast(inst, choice) {
   const G = GameUI;
-  castCard(G.g, 0, inst.uid, choice);
+  const card = CARDS[inst.id];
   G.sel = null;
+  if (card.kind === 'movimiento' || card.kind === 'entrenador') {
+    G.busy = true;
+    rerender();
+    await showCastCard(inst.id, 'Usas', 700);
+    G.busy = false;
+  }
+  castCard(G.g, 0, inst.uid, choice);
   afterAction();
 }
 
@@ -337,7 +485,8 @@ async function onAction(act) {
       G.busy = true;
       setBlocks(g, aiChooseBlocks(g, 1));
       rerender();
-      await sleep(1300);
+      await sleep(1500);
+      await lungeAttackers();
       resolveCombat(g);
       G.busy = false;
       afterAction();
@@ -351,6 +500,9 @@ async function onAction(act) {
       break;
     case 'confirm-blocks':
       if (G.blockResolver) { const r = G.blockResolver; G.blockResolver = null; r(); }
+      break;
+    case 'help':
+      showGuide();
       break;
     case 'surrender':
       if (g.winner !== null) return;
@@ -397,7 +549,8 @@ async function runAITurn() {
       G.sel = null; G.blocks = {}; G.pickBlocker = null;
     }
     rerender();
-    await sleep(1200);
+    await sleep(1300);
+    await lungeAttackers();
     resolveCombat(g);
     rerender();
     if (g.winner !== null) return finishIfOver();
@@ -415,6 +568,14 @@ async function aiMainPhase(g) {
   let guard = 0;
   let action;
   while ((action = aiNextAction(g, 1)) && guard++ < 25) {
+    const inst = g.players[1].hand.find(c => c.uid === action.uid);
+    if (inst && CARDS[inst.id].kind !== 'energia') {
+      // resalta el objetivo mientras se muestra la carta
+      const t = action.choice && action.choice.target;
+      const tEl = t && (t.type === 'player' ? $(`[data-player="${t.idx}"]`) : $(`[data-creature="${t.uid}"]`));
+      if (tEl) tEl.classList.add('fx-targeted');
+      await showCastCard(inst.id, `${g.players[1].name} juega`, 1200);
+    }
     if (!castCard(g, 1, action.uid, action.choice)) break;
     rerender();
     await sleep(850);
@@ -466,4 +627,47 @@ function leaveGame(to) {
   GameUI.g = null;
   App.inGame = false;
   App.show(to);
+}
+
+/* ---------------- Guía visual ---------------- */
+function showGuide(onClose) {
+  const m = showModal(`
+    <div class="guide">
+      <h2>❓ Cómo se juega</h2>
+      <div class="guide-grid">
+        <div class="guide-card">
+          <div class="g-icon">🎯</div>
+          <b>Objetivo</b>
+          <p>Baja los <b>❤️ 20 PV</b> del rival a 0 atacándole con tus Pokémon.</p>
+        </div>
+        <div class="guide-card">
+          <div class="g-icon">⚡</div>
+          <b>1. Energía</b>
+          <p>Juega <b>1 Energía por turno</b>. Las energías pagan el coste que aparece arriba a la derecha de cada carta.</p>
+        </div>
+        <div class="guide-card">
+          <div class="g-icon">🃏</div>
+          <b>2. Juega cartas</b>
+          <p>Haz clic en las cartas que <span class="green">brillan en verde</span>. Si no se puede, la carta te dice por qué.</p>
+        </div>
+        <div class="guide-card">
+          <div class="g-icon">⚔️</div>
+          <b>3. Ataca</b>
+          <p>Pulsa <b>Atacar</b> y elige tus Pokémon. Un Pokémon recién jugado (🆕) espera un turno para atacar.</p>
+        </div>
+      </div>
+      <h3>Cómo leer una carta Pokémon</h3>
+      <div class="legend">
+        <div><span class="lg-badge atk">✦ 3 <small>ATK</small></span> <b>ATK</b>: daño que hace al atacar o bloquear.</div>
+        <div><span class="lg-badge hp">♥ 5 <small>PS</small></span> <b>PS</b>: vida. Si recibe ese daño, cae K.O. Se cura al acabar cada turno.</div>
+        <div><span class="lg-badge sup"><small>APOYO</small></span> <b>Apoyo</b>: no ataca, pero tiene una habilidad <b>♾️ pasiva</b> siempre activa y puede bloquear.</div>
+        <div><b>▶ Al jugarlo</b>: efecto que ocurre una vez, al entrar en juego.</div>
+        <div><b>⤴ Evolución</b>: se juega encima de su preevolución; la cura y la hace más fuerte.</div>
+        <div><b>💤 Agotado</b>: ya atacó o está dormido; no puede bloquear. <b>❄️ Congelado</b>: tampoco en su próximo turno.</div>
+      </div>
+      <h3>Bloqueos</h3>
+      <p class="small">Cuando te atacan, elige uno de tus Pokémon y luego el atacante que frena. Verás si cada uno <b>✔ Resiste</b> o <b>💀 Caerá</b>, y <b>×2</b> si hay debilidad de tipo.</p>
+      <div class="row-btns"><button class="btn primary" data-close>¡A jugar!</button></div>
+    </div>`, { cls: 'wide', dismissable: false });
+  $('[data-close]', m).onclick = () => { closeModal(); if (onClose) onClose(); };
 }
