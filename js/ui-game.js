@@ -7,7 +7,6 @@ const GameUI = {
   g: null,
   sel: null,            // modo de selección actual
   attackers: new Set(),
-  blocks: {},           // atacante -> bloqueador (fase de bloqueo humana)
   pickBlocker: null,
   busy: false,
   blockResolver: null,
@@ -63,11 +62,12 @@ function startGame(difficulty) {
 }
 
 /* ---------------- Render del tablero ---------------- */
-function statusOf(g, c, blockerOf) {
-  if (blockerOf[c.uid]) return null; // lo indica la etiqueta de bloqueo
+function statusOf(g, c) {
+  const pl = g.players[c.owner];
+  const isActive = pl.activeUid === c.uid;
   if (c.frozen) return ['❄ Congelado', 'frozen'];
-  if (g.combat && g.combat.attackers.some(a => a.uid === c.uid)) return [icon('swords') + ' Atacando', 'attacking'];
-  if (c.tapped) return ['Agotado', 'tired'];
+  if (c.tapped) return ['Dormido', 'tired'];
+  if (isActive && c.owner === g.active && g.attacked) return ['Ya atacó', 'tired'];
   if (c.sick && c.owner === g.active && !isSupport(c)) return [icon('hourglass') + ' Recién llegado', 'new'];
   return null;
 }
@@ -78,61 +78,64 @@ function renderGame(root) {
   const me = g.players[0], foe = g.players[1];
   const myTurn = g.active === 0 && g.winner === null;
   const mode = G.sel && G.sel.mode;
+  const myActive = getActive(me), foeActive = getActive(foe);
+  const promoting = myTurn && !G.busy && !mode && canPromote(g, 0);
 
   const targetSet = new Set();
   const playerTargets = new Set();
   if (mode === 'target') G.sel.targets.forEach(t => t.type === 'creature' ? targetSet.add(t.uid) : playerTargets.add(t.idx));
   if (mode === 'evoBase') G.sel.bases.forEach(b => targetSet.add(b.uid));
+  const pickable = new Set(); // Pokémon del banquillo que se pueden subir a la casilla de ataque
+  if (promoting || mode === 'retreat') benchOf(me).forEach(c => pickable.add(c.uid));
 
-  // Emparejamientos de combate (atacante -> bloqueador) y su resultado previsto
-  const combatAtk = new Map();
-  if (g.combat) g.combat.attackers.forEach(a => combatAtk.set(a.uid, a));
-  const pairs = {}; // attackerUid -> blockerUid
-  if (mode === 'block') Object.assign(pairs, G.blocks);
-  else if (g.combat) g.combat.attackers.forEach(a => { if (a.blocker) pairs[a.uid] = a.blocker; });
-  const blockerOf = {};
-  const outcome = {}; // uid -> {dies, weak}
-  for (const au in pairs) {
-    const a = findCreature(g, +au), b = findCreature(g, pairs[au]);
-    if (!a || !b) continue;
-    blockerOf[b.uid] = a.uid;
-    const r = simulateFight(g, a, b);
-    outcome[a.uid] = { dies: r.attDies, weak: isWeak(CARDS[b.id], CARDS[a.id]) && getAtk(g, b) > 0 };
-    outcome[b.uid] = { dies: r.blkDies, weak: isWeak(CARDS[a.id], CARDS[b.id]) };
+  // Predicción del enfrentamiento si puedes atacar ahora
+  const outcome = {};
+  const canHit = myTurn && !G.busy && !mode && canAttackNow(g, 0);
+  if (canHit && foeActive) {
+    const r = simulateFight(g, myActive, foeActive);
+    outcome[myActive.uid] = { dies: r.attDies, weak: canCounter(g, foeActive, myActive) && isWeak(CARDS[foeActive.id], CARDS[myActive.id]) };
+    outcome[foeActive.uid] = { dies: r.blkDies, weak: isWeak(CARDS[myActive.id], CARDS[foeActive.id]), bonus: r.blkDies ? getAtk(g, myActive) : 0 };
   }
 
-  const creatureHTML = c => {
-    const cls = ['creature'];
+  const creatureHTML = (c, isActive) => {
+    const cls = ['creature', isActive ? 'is-active' : 'is-bench'];
     if (c.tapped) cls.push('tapped');
     if (c.frozen) cls.push('frozen');
     if (isSupport(c)) cls.push('is-support');
     if (targetSet.has(c.uid)) cls.push('targetable');
-    if (mode === 'attack' && c.owner === 0 && canAttack(g, c)) cls.push('can-act');
-    if (mode === 'attack' && G.attackers.has(c.uid)) cls.push('selected');
-    if (combatAtk.has(c.uid)) cls.push('attacking');
-    if (blockerOf[c.uid]) cls.push('blocking');
-    if (mode === 'block') {
-      if (c.owner === 0 && !c.tapped && !blockerOf[c.uid]) cls.push('can-act');
-      if (G.pickBlocker === c.uid) cls.push('selected');
-      if (c.owner === 1 && combatAtk.has(c.uid) && G.pickBlocker) {
-        const b = findCreature(g, G.pickBlocker);
-        if (b && canBlock(g, b, c)) cls.push('targetable');
-      }
-    }
+    if (pickable.has(c.uid)) cls.push('can-act');
     const atk = getAtk(g, c), def = getDef(g, c);
-    const st = statusOf(g, c, blockerOf);
-    let tags = st ? `<div class="status-line ${st[1]}">${st[0]}</div>` : '';
-    if (blockerOf[c.uid]) {
-      const a = findCreature(g, blockerOf[c.uid]);
-      tags = `<div class="status-line block">${icon('shield')} Bloquea a ${a ? CARDS[a.id].name : ''}</div>`;
-    }
+    const st = statusOf(g, c);
+    const tags = st ? `<div class="status-line ${st[1]}">${st[0]}</div>` : '';
     const o = outcome[c.uid];
-    const pred = o ? `<div class="predict ${o.dies ? 'dies' : 'lives'}">${o.weak ? '<span class="weak">×2</span>' : ''}${o.dies ? icon('skull') + ' Caerá' : icon('check') + ' Resiste'}</div>` : '';
+    const pred = o ? `<div class="predict ${o.dies ? 'dies' : 'lives'}">${o.weak ? '<span class="weak">×2</span>' : ''}${o.dies ? icon('skull') + ' Caerá' : icon('check') + ' Resiste'}${o.bonus ? ` · −${o.bonus} PV al rival` : ''}</div>` : '';
     const evo = c.under.length ? `<div class="evo-stack" title="Evolucionado desde ${c.under.map(i => CARDS[i].name).join(' → ')}">${c.under.map(() => '◆').join('')}</div>` : '';
-    const interactive = cls.includes('targetable') || cls.includes('can-act') || cls.includes('selected');
+    const interactive = targetSet.has(c.uid) || pickable.has(c.uid);
     return `<div class="${cls.join(' ')}" data-creature="${c.uid}" ${interactive ? `role="button" tabindex="0" aria-label="${CARDS[c.id].name}, ${atk} ATK, ${def - c.damage} PS"` : ''}>
       ${renderCard(c.id, { size: 'sm', atk, def, hp: def - c.damage })}
       ${pred}${evo}${tags}
+    </div>`;
+  };
+
+  // Formación: 1 casilla de ataque + 2 filas de 3 de banquillo. La del rival, en espejo.
+  const formation = (pl, idx) => {
+    const active = getActive(pl);
+    const bench = benchOf(pl);
+    const slots = [];
+    for (let i = 0; i < BENCH_SIZE; i++) {
+      const c = bench[i];
+      slots.push(`<div class="slot bench-slot ${c ? '' : 'empty'}">${c ? creatureHTML(c, false) : ''}</div>`);
+    }
+    const emptyHint = idx === 0
+      ? (promoting ? 'Elige un Pokémon del banquillo' : 'Vacía: el rival te golpea directamente')
+      : 'Vacía: ¡ataca directamente!';
+    const activeSlot = `<div class="slot active-slot ${active ? '' : 'empty'} ${idx === 0 && promoting ? 'awaiting' : ''}">
+      <span class="slot-label">${icon('swords')} Atacante</span>
+      ${active ? creatureHTML(active, true) : `<span class="slot-empty-text">${emptyHint}</span>`}
+    </div>`;
+    const benchRows = `<div class="bench-grid" aria-label="Banquillo">${slots.join('')}</div>`;
+    return `<div class="formation ${idx === 0 ? 'me' : 'foe'}" aria-label="${idx === 0 ? 'Tus Pokémon' : 'Pokémon rivales'}">
+      ${idx === 0 ? activeSlot + benchRows : benchRows + activeSlot}
     </div>`;
   };
 
@@ -150,21 +153,26 @@ function renderGame(root) {
     const types = idx === 1 ? `<span class="rival-types">${G.rival.types.map(t => typeIcon(t)).join('')}</span>` : '';
     const pct = Math.max(0, Math.min(100, pl.life / START_LIFE * 100));
     const turn = idx === g.active && g.winner === null ? `<span class="turn-dot">${idx === 0 ? 'Tu turno' : 'Su turno'}</span>` : '';
+    const foeHand = idx === 1 ? `<div class="opp-hand" title="Cartas en la mano del rival">${pl.hand.map(() => renderCard(null, { hidden: true, size: 'xs' })).join('')}</div>` : '';
     return `<div class="player-panel ${idx === 0 ? 'me' : 'foe'} ${idx === g.active ? 'active' : ''} ${isTarget ? 'targetable' : ''}" data-player="${idx}" ${isTarget ? `role="button" tabindex="0" aria-label="Elegir como objetivo a ${idx === 0 ? 'ti' : pl.name}"` : ''}>
-      <div class="avatar ${idx === 0 ? 'me' : ''}">${avatar}</div>
-      <div class="pinfo">
-        <div class="pname">${idx === 0 ? 'Tú' : pl.name} ${types}${turn}</div>
-        <div class="life-row" title="Puntos de vida">
-          <span class="life ${pl.life <= 5 ? 'low' : ''}">${icon('heart')}<b>${pl.life}</b></span>
-          <div class="life-bar" role="progressbar" aria-label="Vida" aria-valuemin="0" aria-valuemax="${START_LIFE}" aria-valuenow="${pl.life}"><div style="width:${pct}%"></div></div>
-          <div class="pmeta">
-            <span title="Cartas en el mazo">${icon('deck')} ${pl.deck.length}</span>
-            <span title="Cartas en la mano">${icon('hand')} ${pl.hand.length}</span>
-            <span title="Cartas descartadas">${icon('trash')} ${pl.discard.length}</span>
-          </div>
+      <div class="pp-head">
+        <div class="avatar ${idx === 0 ? 'me' : ''}">${avatar}</div>
+        <div class="pinfo">
+          <div class="pname">${idx === 0 ? 'Tú' : pl.name} ${types}</div>
+          ${turn}
         </div>
       </div>
+      <div class="life-row" title="Puntos de vida">
+        <span class="life ${pl.life <= 5 ? 'low' : ''}">${icon('heart')}<b>${pl.life}</b></span>
+        <div class="life-bar" role="progressbar" aria-label="Vida" aria-valuemin="0" aria-valuemax="${START_LIFE}" aria-valuenow="${pl.life}"><div style="width:${pct}%"></div></div>
+      </div>
+      <div class="pmeta">
+        <span title="Cartas en el mazo">${icon('deck')} ${pl.deck.length}</span>
+        <span title="Cartas en la mano">${icon('hand')} ${pl.hand.length}</span>
+        <span title="Cartas descartadas">${icon('trash')} ${pl.discard.length}</span>
+      </div>
       <div class="energies">${energyHTML(pl)}</div>
+      ${foeHand}
     </div>`;
   };
 
@@ -179,29 +187,21 @@ function renderGame(root) {
     return `<div class="hand-card ${playable ? 'playable' : ''} ${pending ? 'pending' : ''} ${fresh ? 'fresh' : ''}" data-hand="${inst.uid}" role="button" tabindex="0" aria-label="${CARDS[inst.id].name}${playable ? ', se puede jugar' : ''}" style="--rot:${(off * 3).toFixed(1)}deg;--lift:${(Math.abs(off) * Math.abs(off) * 2.2).toFixed(1)}px;--i:${i}">${renderCard(inst.id, { size: 'md' })}${why}</div>`;
   }).join('');
 
-  const foeHand = foe.hand.map(() => renderCard(null, { hidden: true, size: 'xs' })).join('');
-
-  // Barra central: pasos del turno, indicación y botones
+  // Panel de acción: pasos del turno, indicación y botones
   let phase = '', prompt = '', buttons = '', steps = '';
   if (g.winner !== null) {
     phase = g.winner === 0 ? icon('trophy') + ' ¡Victoria!' : icon('skull') + ' Derrota';
   } else if (g.active === 1) {
     phase = `Turno de ${foe.name}`;
-    if (mode === 'block') {
-      prompt = G.pickBlocker
-        ? '<b>2.</b> Ahora haz clic en el <b>atacante</b> (borde naranja) que quieres frenar.'
-        : '<b>¡Te atacan!</b> <b>1.</b> Haz clic en un Pokémon tuyo (borde azul) para bloquear. Si no bloqueas, el daño va a tus PV.';
-      const incoming = g.combat.attackers.filter(a => !G.blocks[a.uid]).reduce((s, a) => s + getAtk(g, findCreature(g, a.uid)), 0);
-      buttons = `<span class="incoming ${incoming >= me.life ? 'lethal' : ''}">Recibirás <b>${incoming}</b> de daño</span><button class="btn primary" data-act="confirm-blocks" data-main>${icon('check')} Confirmar bloqueos <kbd>Espacio</kbd></button>`;
-    } else prompt = '<span class="thinking">El rival está pensando</span>';
+    prompt = '<span class="thinking">El rival está pensando</span>';
   } else {
     const hasEnergyInHand = me.hand.some(c => CARDS[c.id].kind === 'energia');
-    const anyAttack = !g.attacked && me.board.some(c => canAttack(g, c));
+    const anyCast = me.hand.some(c => canCast(g, 0, c));
     const step = (ic, label, state) => `<span class="step ${state}">${icon(state === 'done' ? 'check' : ic)} ${label}</span>`;
     steps = `<div class="steps" aria-label="Pasos del turno">
       ${step('zap', 'Energía', g.energyPlayed ? 'done' : hasEnergyInHand ? 'now' : 'skip')}
-      ${step('deck', 'Jugar cartas', g.attacked ? 'done' : 'now')}
-      ${step('swords', 'Atacar', g.attacked ? 'done' : anyAttack ? 'now' : 'skip')}
+      ${step('deck', 'Cartas', anyCast ? 'now' : 'skip')}
+      ${step('swords', 'Atacar', g.attacked ? 'done' : canAttackNow(g, 0) ? 'now' : 'skip')}
       ${step('skip', 'Fin', 'next')}
     </div>`;
     phase = 'Tu turno';
@@ -211,18 +211,20 @@ function renderGame(root) {
     } else if (mode === 'evoBase') {
       prompt = `⤴ ¿Qué Pokémon evoluciona a <b>${CARDS[G.sel.inst.id].name}</b>?`;
       buttons = '<button class="btn ghost" data-act="cancel">Cancelar <kbd>Esc</kbd></button>';
-    } else if (mode === 'attack') {
-      prompt = 'Haz clic en tus Pokémon (borde azul) para elegir quién ataca. El rival decidirá si bloquea.';
-      buttons = `<button class="btn ghost" data-act="cancel">Cancelar <kbd>Esc</kbd></button><button class="btn" data-act="all-attack">Todos</button><button class="btn danger" data-act="confirm-attack" data-main ${G.attackers.size ? '' : 'disabled'}>${icon('swords')} Atacar con ${G.attackers.size} <kbd>Espacio</kbd></button>`;
-    } else if (g.combat) {
-      prompt = `${icon('swords')} ¡Combate!`;
+    } else if (mode === 'retreat') {
+      prompt = `${icon('refresh')} Elige el Pokémon del banquillo que sustituirá a <b>${CARDS[myActive.id].name}</b> (cuesta ${RETREAT_COST} energía).`;
+      buttons = '<button class="btn ghost" data-act="cancel">Cancelar <kbd>Esc</kbd></button>';
     } else if (!G.busy) {
-      if (!g.energyPlayed && hasEnergyInHand) prompt = 'Empieza jugando <b>1 Energía</b>. Las cartas que puedes jugar brillan en <span class="green">verde</span>.';
-      else if (me.hand.some(c => canCast(g, 0, c))) prompt = 'Juega las cartas que brillan en <span class="green">verde</span>' + (anyAttack ? ' y luego pulsa <b>Atacar</b>.' : '.');
-      else if (anyAttack) prompt = 'Pulsa <b>Atacar</b> para lanzar a tus Pokémon contra el rival.';
+      if (promoting) prompt = `${icon('swords')} Tu casilla de ataque está vacía: <b>haz clic en un Pokémon de tu banquillo</b> para que sea tu atacante.`;
+      else if (!g.energyPlayed && hasEnergyInHand) prompt = 'Empieza jugando <b>1 Energía</b>. Las cartas que puedes jugar brillan en <span class="green">verde</span>.';
+      else if (!myActive && !me.board.length) prompt = 'Juega un Pokémon: irá directo a tu casilla de ataque.';
+      else if (anyCast) prompt = 'Juega las cartas que brillan en <span class="green">verde</span>. Los Pokémon nuevos van al banquillo.';
+      else if (canAttackNow(g, 0)) prompt = foeActive ? `Ataca a <b>${CARDS[foeActive.id].name}</b>: si cae, ${CARDS[myActive.id].name} también golpea al rival.` : '¡El rival no tiene atacante! Tu ataque le dará directamente.';
       else prompt = 'No puedes hacer nada más: pulsa <b>Terminar turno</b>.';
-      const idle = !me.hand.some(c => canCast(g, 0, c));
-      buttons = `${anyAttack ? `<button class="btn danger" data-act="attack" ${idle ? 'data-main' : ''}>${icon('swords')} Atacar${idle ? ' <kbd>Espacio</kbd>' : ''}</button>` : ''}<button class="btn primary ${!anyAttack && idle ? 'glow' : ''}" data-act="end-turn" ${anyAttack && idle ? '' : 'data-main'}>Terminar turno ${anyAttack && idle ? icon('skip') : '<kbd>Espacio</kbd>'}</button>`;
+      const idle = !anyCast && !promoting;
+      const atk = canAttackNow(g, 0);
+      const retreatBtn = canRetreat(g, 0) ? `<button class="btn ghost small" data-act="retreat" title="Cambia tu atacante por uno del banquillo">${icon('refresh')} Cambiar (${RETREAT_COST} ${icon('zap')})</button>` : '';
+      buttons = `${retreatBtn}${atk ? `<button class="btn danger" data-act="attack" ${idle ? 'data-main' : ''}>${icon('swords')} Atacar${idle ? ' <kbd>Espacio</kbd>' : ''}</button>` : ''}<button class="btn primary ${!atk && idle ? 'glow' : ''}" data-act="end-turn" ${atk && idle ? '' : 'data-main'}>Terminar turno ${atk && idle ? icon('skip') : '<kbd>Espacio</kbd>'}</button>`;
     }
   }
 
@@ -230,21 +232,21 @@ function renderGame(root) {
 
   root.innerHTML = `
   <div class="game ${mode ? 'mode-' + mode : ''}">
-    <div class="table">
-      <div class="opp-hand" title="Cartas en la mano del rival">${foeHand}</div>
-      ${playerPanel(foe, 1)}
-      <div class="board foe-board" aria-label="Pokémon rivales"><div class="board-label">Rival</div>${foe.board.map(creatureHTML).join('') || '<div class="empty-board">El rival no tiene Pokémon en juego</div>'}</div>
-      <div class="center-bar">
-        <div class="phase">${phase}</div>
-        ${steps}
-        <div class="prompt">${prompt}</div>
-        <div class="actions">${buttons}</div>
-      </div>
-      <div class="board my-board" aria-label="Tus Pokémon"><div class="board-label">Tú</div>${me.board.map(creatureHTML).join('') || '<div class="empty-board">Juega Pokémon desde tu mano para defenderte y atacar</div>'}</div>
-      ${playerPanel(me, 0)}
-      <div class="hand" aria-label="Tu mano">${handHTML}</div>
+    <div class="g-foe">${playerPanel(foe, 1)}</div>
+    <div class="g-board">
+      ${formation(foe, 1)}
+      <div class="vs-line" aria-hidden="true"><span>VS</span></div>
+      ${formation(me, 0)}
     </div>
-    <aside class="side">
+    <div class="g-action action-panel">
+      <div class="phase">${phase}</div>
+      ${steps}
+      <div class="prompt">${prompt}</div>
+      <div class="actions">${buttons}</div>
+    </div>
+    <div class="g-me">${playerPanel(me, 0)}</div>
+    <div class="g-hand hand" aria-label="Tu mano">${handHTML}</div>
+    <aside class="g-log side">
       <div class="side-head">
         <span>Registro</span>
         <span class="side-btns"><button class="btn small ghost" data-act="help" title="Ayuda (?)">${icon('help')} Ayuda</button><button class="btn small ghost" data-act="surrender">${icon('flag')} Rendirse</button></span>
@@ -320,6 +322,7 @@ function playFx(oldRects) {
   for (const ev of events) {
     switch (ev.t) {
       case 'enter': restart(elOf(ev.uid), 'fx-enter'); break;
+      case 'promote': restart(elOf(ev.uid), 'fx-enter'); break;
       case 'evolve': restart(elOf(ev.uid), 'fx-evolve'); float(ev.uid, '¡Evoluciona!', 'evo'); break;
       case 'dmg': restart(elOf(ev.uid), 'fx-hit'); float(ev.uid, '-' + ev.n, 'dmg'); break;
       case 'pdmg': restart($(`[data-player="${ev.idx}"]`), 'fx-hit'); float('p' + ev.idx, '-' + ev.n + ' PV', 'dmg'); break;
@@ -369,14 +372,11 @@ async function showCastCard(id, label, ms = 1100) {
   d.remove();
 }
 
-// Los atacantes se lanzan hacia delante antes de resolver el combate
-async function lungeAttackers() {
-  const g = GameUI.g;
-  if (!g.combat) return;
-  g.combat.attackers.forEach(a => {
-    const el = $(`[data-creature="${a.uid}"]`);
-    if (el) { el.classList.remove('fx-lunge'); void el.offsetWidth; el.classList.add('fx-lunge'); }
-  });
+// El atacante se lanza contra el rival antes de resolver el combate
+async function lungeActive(pIdx) {
+  const a = getActive(GameUI.g.players[pIdx]);
+  const el = a && $(`[data-creature="${a.uid}"]`);
+  if (el) { el.classList.remove('fx-lunge'); void el.offsetWidth; el.classList.add('fx-lunge'); }
   await sleep(420);
 }
 
@@ -410,6 +410,7 @@ function whyShort(g, inst) {
   if (card.kind === 'energia') return '1 energía por turno';
   if (card.evo && !evoBases(g, 0, card).length) return `Necesita ${CARDS[card.evo].name}`;
   if (!canPay(g.players[0], card.cost)) return 'Falta energía';
+  if (card.kind === 'pokemon' && !card.evo && benchFull(g.players[0])) return 'Banquillo lleno';
   return 'Sin objetivos';
 }
 
@@ -419,6 +420,7 @@ function whyCantCast(g, inst) {
   if (card.kind === 'energia') return 'Ya has jugado una energía este turno.';
   if (card.evo && !evoBases(g, 0, card).length) return `Necesitas a ${CARDS[card.evo].name} en juego para evolucionar.`;
   if (!canPay(g.players[0], card.cost)) return 'No tienes energía suficiente.';
+  if (card.kind === 'pokemon' && !card.evo && benchFull(g.players[0])) return `Tu banquillo está lleno (${BENCH_SIZE} Pokémon).`;
   return 'No hay objetivos válidos para esta carta.';
 }
 
@@ -452,34 +454,17 @@ async function doCast(inst, choice) {
 
 function onCreatureClick(uid) {
   const G = GameUI, g = G.g;
-  if (!G.sel) return;
-  const mode = G.sel.mode;
+  if (G.busy || g.winner !== null || g.active !== 0) return;
+  const mode = G.sel && G.sel.mode;
   if (mode === 'target') {
     const t = G.sel.targets.find(x => x.type === 'creature' && x.uid === uid);
     if (t) doCast(G.sel.inst, { evoBase: G.sel.evoBase, target: t });
   } else if (mode === 'evoBase') {
     if (G.sel.bases.some(b => b.uid === uid)) proceedTarget(G.sel.inst, uid);
-  } else if (mode === 'attack') {
-    const c = findCreature(g, uid);
-    if (c && c.owner === 0 && canAttack(g, c)) {
-      G.attackers.has(uid) ? G.attackers.delete(uid) : G.attackers.add(uid);
-      rerender();
-    }
-  } else if (mode === 'block') {
-    const c = findCreature(g, uid);
-    if (!c) return;
-    if (c.owner === 0) {
-      // ¿ya estaba asignado? lo quitamos
-      for (const a in G.blocks) if (G.blocks[a] === uid) { delete G.blocks[a]; G.pickBlocker = null; return rerender(); }
-      if (!c.tapped) G.pickBlocker = G.pickBlocker === uid ? null : uid;
-      rerender();
-    } else if (G.pickBlocker && g.combat.attackers.some(a => a.uid === uid)) {
-      const b = findCreature(g, G.pickBlocker);
-      if (!canBlock(g, b, c)) { toast('Ese Pokémon no puede bloquear a un atacante con Volar.', 'warn'); return; }
-      G.blocks[uid] = G.pickBlocker;
-      G.pickBlocker = null;
-      rerender();
-    }
+  } else if (mode === 'retreat') {
+    if (retreat(g, 0, uid)) { G.sel = null; afterAction(); }
+  } else if (!mode && canPromote(g, 0)) {
+    if (promote(g, 0, uid)) afterAction();
   }
 }
 
@@ -494,34 +479,26 @@ async function onAction(act) {
   const G = GameUI, g = G.g;
   switch (act) {
     case 'cancel':
-      G.sel = null; G.attackers.clear(); rerender(); break;
-    case 'attack':
-      G.sel = { mode: 'attack' }; G.attackers.clear(); rerender(); break;
-    case 'all-attack':
-      g.players[0].board.filter(c => canAttack(g, c)).forEach(c => G.attackers.add(c.uid)); rerender(); break;
-    case 'confirm-attack': {
-      if (!G.attackers.size) { G.sel = null; return rerender(); }
-      const uids = [...G.attackers];
-      G.sel = null; G.attackers.clear();
-      if (!declareAttack(g, uids)) return rerender();
+      G.sel = null; rerender(); break;
+    case 'retreat':
+      if (canRetreat(g, 0)) { G.sel = { mode: 'retreat' }; rerender(); }
+      break;
+    case 'attack': {
+      if (G.busy || !canAttackNow(g, 0)) return;
       G.busy = true;
-      setBlocks(g, aiChooseBlocks(g, 1));
       rerender();
-      await sleep(1500);
-      await lungeAttackers();
-      resolveCombat(g);
+      await lungeActive(0);
+      attack(g);
       G.busy = false;
       afterAction();
       break;
     }
     case 'end-turn':
       if (G.busy) return;
+      G.sel = null;
       endTurn(g);
       afterAction();
       if (g.winner === null) runAITurn();
-      break;
-    case 'confirm-blocks':
-      if (G.blockResolver) { const r = G.blockResolver; G.blockResolver = null; r(); }
       break;
     case 'help':
       showGuide();
@@ -531,7 +508,6 @@ async function onAction(act) {
       confirmModal('La partida contará como derrota, aunque recibirás los puntos de consolación.', () => {
         g.winner = 1; g.phase = 'over';
         log(g, 'Te has rendido.', 'big');
-        if (G.blockResolver) { const r = G.blockResolver; G.blockResolver = null; r(); }
         afterAction();
       }, { title: '¿Rendirse?', yes: 'Rendirme', danger: true });
       break;
@@ -547,43 +523,41 @@ function afterAction() {
 /* ---------------- Turno de la IA ---------------- */
 async function runAITurn() {
   const G = GameUI, g = G.g;
+  const alive = () => g === G.g && g.winner === null;
   G.busy = true;
   rerender();
   await sleep(800);
-  if (g !== G.g || g.winner !== null) return;
+  if (!alive()) return finishIfOver();
 
+  await aiFillActive(g);
   await aiMainPhase(g);
-  if (g !== G.g || g.winner !== null) return finishIfOver();
+  if (!alive()) return finishIfOver();
+  await aiFillActive(g);
 
-  const attackers = aiChooseAttackers(g, 1);
-  if (attackers.length && declareAttack(g, attackers)) {
-    const me = g.players[0];
-    const canAnyBlock = g.combat.attackers.some(a => {
-      const ac = findCreature(g, a.uid);
-      return me.board.some(b => canBlock(g, b, ac));
-    });
-    if (canAnyBlock) {
-      G.sel = { mode: 'block' }; G.blocks = {}; G.pickBlocker = null;
-      rerender();
-      await new Promise(res => { G.blockResolver = res; });
-      if (g !== G.g || g.winner !== null) return finishIfOver();
-      setBlocks(g, G.blocks);
-      G.sel = null; G.blocks = {}; G.pickBlocker = null;
-    }
+  const r = aiChooseRetreat(g, 1);
+  if (r && retreat(g, 1, r)) { rerender(); await sleep(800); }
+
+  if (aiShouldAttack(g, 1)) {
+    await lungeActive(1);
+    attack(g);
     rerender();
-    await sleep(1300);
-    await lungeAttackers();
-    resolveCombat(g);
-    rerender();
-    if (g.winner !== null) return finishIfOver();
-    await sleep(700);
+    if (!alive()) return finishIfOver();
+    await sleep(900);
+    await aiFillActive(g);
     await aiMainPhase(g);
-    if (g.winner !== null) return finishIfOver();
+    if (!alive()) return finishIfOver();
   }
   await sleep(400);
   endTurn(g);
   G.busy = false;
   afterAction();
+}
+
+// La IA sube un Pokémon a su casilla de ataque si está vacía
+async function aiFillActive(g) {
+  if (!canPromote(g, 1)) return;
+  const uid = aiChoosePromotion(g, 1);
+  if (uid && promote(g, 1, uid)) { rerender(); await sleep(700); }
 }
 
 async function aiMainPhase(g) {
@@ -676,20 +650,21 @@ function showGuide(onClose) {
         <div class="guide-card">
           <div class="g-icon">${icon('swords')}</div>
           <b>3. Ataca</b>
-          <p>Pulsa <b>Atacar</b> y elige tus Pokémon. Un Pokémon recién jugado espera un turno para atacar.</p>
+          <p>Tu Pokémon de la <b>casilla de ataque</b> golpea al atacante rival. Si lo derrota, también hace su ATK a la vida del rival.</p>
         </div>
       </div>
       <h3>Cómo leer una carta Pokémon</h3>
       <div class="legend">
-        <div><span class="lg-badge atk">✦ 3 <small>ATK</small></span> <b>ATK</b>: daño que hace al atacar o bloquear.</div>
-        <div><span class="lg-badge hp">♥ 5 <small>PS</small></span> <b>PS</b>: vida. Si recibe ese daño, cae K.O. Se cura al acabar cada turno.</div>
-        <div><span class="lg-badge sup"><small>APOYO</small></span> <b>Apoyo</b>: no ataca, pero tiene una habilidad <b>♾️ pasiva</b> siempre activa y puede bloquear.</div>
+        <div><span class="lg-badge atk">✦ 3 <small>ATK</small></span> <b>ATK</b>: daño que hace al atacar o al devolver el golpe.</div>
+        <div><span class="lg-badge hp">♥ 5 <small>PS</small></span> <b>PS</b>: vida. Si acumula ese daño, cae K.O. El daño <b>no se cura</b> solo.</div>
+        <div><span class="lg-badge sup"><small>APOYO</small></span> <b>Apoyo</b>: no ataca, pero tiene una habilidad <b>♾️ pasiva</b> siempre activa, también desde el banquillo.</div>
         <div><b>▶ Al jugarlo</b>: efecto que ocurre una vez, al entrar en juego.</div>
         <div><b>⤴ Evolución</b>: se juega encima de su preevolución; la cura y la hace más fuerte.</div>
-        <div><b>💤 Agotado</b>: ya atacó o está dormido; no puede bloquear. <b>❄️ Congelado</b>: tampoco en su próximo turno.</div>
+        <div><b>💤 Dormido</b>: no devuelve el golpe. <b>❄️ Congelado</b>: tampoco ataca en su próximo turno.</div>
       </div>
-      <h3>Bloqueos</h3>
-      <p class="small">Cuando te atacan, elige uno de tus Pokémon y luego el atacante que frena. Verás si cada uno <b>Resiste</b> o <b>Caerá</b>, y <b>×2</b> si hay debilidad de tipo.</p>
+      <h3>El tablero</h3>
+      <p class="small">Tienes <b>7 casillas</b>: arriba, la <b>casilla de ataque</b>; debajo, <b>6 de banquillo</b> (2 filas de 3) donde esperan tus Pokémon. Si tu casilla de ataque queda vacía, elige gratis un Pokémon del banquillo para ocuparla. Una vez por turno puedes <b>cambiar</b> de atacante pagando ${RETREAT_COST} energía.</p>
+      <p class="small">Para dañar al rival primero hay que <b>derribar su atacante</b>: al caer, tu atacante también le quita su ATK en PV. Si el rival no tiene atacante, le golpeas directamente. Antes de atacar verás si cada uno <b>Resiste</b> o <b>Caerá</b>, y <b>×2</b> si hay debilidad.</p>
       <p class="small muted">Atajos: <kbd>Espacio</kbd> acción principal · <kbd>Esc</kbd> cancelar · <kbd>?</kbd> esta ayuda · <kbd>Tab</kbd> recorre tus cartas.</p>
       <div class="row-btns"><button class="btn primary" data-close>¡A jugar!</button></div>
     </div>`, { cls: 'wide', dismissable: false });
@@ -709,7 +684,7 @@ document.addEventListener('keydown', e => {
   // solo con el foco fuera de controles: así Espacio/Enter no se roban a botones, desplegables, etc.
   if (e.target.matches && e.target.matches('input, select, textarea, summary, a, button, [role="button"], [tabindex]')) return;
   if (e.key === 'Escape') {
-    if (GameUI.sel && GameUI.sel.mode !== 'block') { e.preventDefault(); onAction('cancel'); }
+    if (GameUI.sel && true) { e.preventDefault(); onAction('cancel'); }
   } else if (e.key === ' ') {
     const main = $('[data-main]:not(:disabled)');
     if (main) { e.preventDefault(); main.click(); }

@@ -46,14 +46,14 @@ const SETS = {
 };
 
 const KEYWORDS = {
-  volar:       { name: 'Volar',        icon: '🕊️', desc: 'Solo puede ser bloqueado por Pokémon con Volar o Alcance.' },
-  alcance:     { name: 'Alcance',      icon: '🕸️', desc: 'Puede bloquear a Pokémon con Volar.' },
+  volar:       { name: 'Volar',        icon: '🕊️', desc: 'Al atacar, solo le devuelven el golpe Pokémon con Volar o Alcance.' },
+  alcance:     { name: 'Alcance',      icon: '🕸️', desc: 'Puede devolver el golpe a Pokémon con Volar.' },
   prisa:       { name: 'Prisa',        icon: '💨', desc: 'Puede atacar el turno en que entra en juego.' },
-  primerGolpe: { name: 'Primer golpe', icon: '⚔️', desc: 'Inflige su daño de combate antes que los Pokémon sin Primer golpe.' },
-  arrollar:    { name: 'Arrollar',     icon: '🦏', desc: 'El daño sobrante a su bloqueador se inflige al entrenador rival.' },
+  primerGolpe: { name: 'Primer golpe', icon: '⚔️', desc: 'En combate golpea antes que los Pokémon sin Primer golpe; si derrota al rival, no recibe el golpe de vuelta.' },
+  arrollar:    { name: 'Arrollar',     icon: '🦏', desc: 'Al derrotar al atacante rival, el daño sobrante también va al entrenador rival.' },
   veneno:      { name: 'Veneno',       icon: '☠️', desc: 'Cualquier cantidad de daño que inflige a un Pokémon lo derrota.' },
   drenaje:     { name: 'Drenaje',      icon: '💚', desc: 'Ganas tantos PV como el daño que inflige.' },
-  vigilancia:  { name: 'Vigilancia',   icon: '👁️', desc: 'Atacar no hace que se gire.' },
+  vigilancia:  { name: 'Vigilancia',   icon: '👁️', desc: 'Cuando le atacan, golpea antes que el atacante.' },
 };
 
 const COST_LETTERS = { F: 'fuego', A: 'agua', P: 'planta', E: 'electrico', S: 'psiquico', L: 'lucha', O: 'oscuro' };
@@ -419,8 +419,8 @@ function describeEffect(e) {
     case 'damage': return `Inflige ${n} de daño a ${T}.`;
     case 'drain': return `Inflige ${n} de daño a ${T} y recuperas ${n} PV.`;
     case 'destroy': return `Derrota a ${T}${e.maxDef ? ` que tenga <b>${e.maxDef}</b> ❤️PS o menos` : ''}.`;
-    case 'freeze': return `Congela ❄️ a ${T}: no podrá atacar ni bloquear hasta después de su próximo turno.`;
-    case 'tap': return `Duerme 💤 a ${T}: no podrá bloquear este turno.`;
+    case 'freeze': return `Congela ❄️ a ${T}: no podrá atacar ni devolver el golpe hasta después de su próximo turno.`;
+    case 'tap': return `Duerme 💤 a ${T}: no podrá devolver el golpe este turno.`;
     case 'bounce': return `Devuelve ${T} a la mano de su entrenador.`;
     case 'buff': return `${cap(T)} gana ${bonusText(e.atk, e.def)} este turno.`;
     case 'counters': return `${cap(T)} gana ${bonusText(e.atk, e.def)} para siempre.`;
@@ -432,8 +432,8 @@ function describeEffect(e) {
     case 'damageEnemies': return `Inflige ${n} de daño a cada Pokémon rival.`;
     case 'damageGround': return `Inflige ${n} de daño a cada Pokémon sin Volar, también a los tuyos.`;
     case 'damageEnemyPlayer': return `Inflige ${n} de daño al entrenador rival.`;
-    case 'tapEnemies': return 'Duerme 💤 a todos los Pokémon rivales: no podrán bloquear este turno.';
-    case 'tapRandomEnemy': return `Duerme 💤 a ${e.n > 1 ? n + ' Pokémon rivales' : 'un Pokémon rival'} al azar: no podrá${e.n > 1 ? 'n' : ''} bloquear este turno.`;
+    case 'tapEnemies': return 'Duerme 💤 a todos los Pokémon rivales: no podrán devolver el golpe este turno.';
+    case 'tapRandomEnemy': return `Duerme 💤 a ${e.n > 1 ? n + ' Pokémon rivales' : 'un Pokémon rival'} al azar: no podrá${e.n > 1 ? 'n' : ''} devolver el golpe este turno.`;
     case 'buffAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def)} este turno.`;
     case 'countersAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def)} para siempre.`;
   }
@@ -463,7 +463,7 @@ function describeCard(c) {
   if (c.passive) parts.push(ab(`♾️ ${c.passive.name}`, describePassive(c.passive), 'passive'));
   if (c.enter) parts.push(ab(c.evo ? '▶ Al evolucionar' : '▶ Al jugarlo', c.enter.map(describeEffect).join(' ')));
   if (c.death) parts.push(ab('💀 Al ser derrotado', c.death.map(describeEffect).join(' ')));
-  if (c.support) parts.push(ab('🛡️ Apoyo', 'No ataca, pero puede bloquear.', 'support'));
+  if (c.support) parts.push(ab('🛡️ Apoyo', 'No ataca, pero puede aguantar golpes en la casilla de ataque.', 'support'));
   if (c.ex) parts.push(ab('EX', 'Si es derrotado, su entrenador pierde 3 PV.', 'ex'));
   return parts.join('');
 }

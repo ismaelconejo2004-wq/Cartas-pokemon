@@ -1262,3 +1262,104 @@ details[open] > summary::after { transform: rotate(-135deg) !important; }
   }
   .turn-banner, #cast-show { animation: fadeIn .2s !important; }
 }
+
+/* =========================================================
+   TABLERO: casilla de ataque + 6 casillas de banquillo
+   ========================================================= */
+.game {
+  display: grid; gap: 12px 16px; align-items: start;
+  grid-template-columns: 300px minmax(0, 1fr) 280px;
+  grid-template-areas:
+    "foe    board log"
+    "action board log"
+    "me     board log"
+    "hand   hand  hand";
+}
+.g-foe { grid-area: foe; } .g-me { grid-area: me; } .g-action { grid-area: action; }
+.g-board { grid-area: board; } .g-hand { grid-area: hand; } .g-log { grid-area: log; }
+.g-foe .player-panel, .g-me .player-panel { flex-direction: column; align-items: stretch; gap: 8px; }
+.g-foe .energies, .g-me .energies { margin-left: 0; justify-content: flex-start; }
+.pp-head { display: flex; align-items: center; gap: 10px; }
+.life-row { display: flex; align-items: center; gap: 10px; }
+.life-row .life-bar { flex: 1; width: auto; }
+.g-foe .pmeta, .g-me .pmeta { margin-left: 0; }
+.g-foe .opp-hand { justify-content: flex-start; flex-wrap: wrap; }
+
+.action-panel {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px;
+  border-radius: var(--r-md); border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, var(--surface-3), var(--surface-1));
+}
+.action-panel .steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.action-panel .prompt { font-size: 14px; line-height: 1.45; min-height: 2.9em; }
+.action-panel .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.action-panel .actions .btn { flex: 1 1 auto; justify-content: center; }
+
+.g-board {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px; border-radius: var(--r-lg);
+  background: radial-gradient(ellipse at center, #ffffff08, transparent 70%), var(--surface-1);
+  border: 1px solid var(--border);
+}
+.formation { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: var(--r-md); }
+.formation.foe { background: linear-gradient(180deg, #ef44440a, #ef44441c); border: 1px dashed #ef444433; }
+.formation.me { background: linear-gradient(180deg, #3b82f61c, #3b82f60a); border: 1px dashed #3b82f633; }
+.bench-grid { display: grid; grid-template-columns: repeat(3, auto); gap: 6px 12px; justify-content: center; }
+
+.slot {
+  --fs: 3px;
+  position: relative; display: grid; place-items: center;
+  box-sizing: content-box; padding: 4px;
+  width: calc(18 * var(--fs)); min-height: calc(25 * var(--fs));
+  border-radius: 10px; border: 1px dashed transparent;
+}
+.slot .card.size-sm { --fs: inherit; font-size: var(--fs); }
+.slot.empty { border-color: #ffffff26; background: #ffffff05; }
+.formation.foe .slot.empty { border-color: #ef444440; }
+.formation.me .slot.empty { border-color: #3b82f645; }
+.active-slot { --fs: 4px; padding: 14px 10px 4px; border: 2px solid #ffcb3d55; background: radial-gradient(ellipse at center, #ffcb3d14, transparent 70%); }
+.active-slot.empty { border: 2px dashed #ffcb3d55; }
+.active-slot.awaiting { animation: pulse 1.2s infinite; border-color: var(--accent); }
+.slot-label {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase;
+  background: var(--accent); color: var(--accent-ink);
+}
+.slot-label .ic { width: 12px; height: 12px; }
+.slot-empty-text { max-width: 14em; padding: 8px; text-align: center; font-size: 12px; color: var(--muted); }
+.slot .predict, .slot .status-line { font-size: 10px; white-space: nowrap; }
+.vs-line { display: flex; align-items: center; width: 100%; gap: 10px; color: var(--muted); font-weight: 900; font-size: 12px; letter-spacing: .2em; }
+.vs-line::before, .vs-line::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--border-strong), transparent); }
+.formation.me .fx-lunge { animation: lungeUp .42s ease-in; }
+.formation.foe .fx-lunge { animation: lungeDown .42s ease-in; }
+.mode-retreat .formation.me .is-bench.can-act .card, .creature.can-act .card { cursor: pointer; }
+
+.slot .creature { padding-bottom: 0; }
+.slot .status-line { bottom: 3px; font-size: 9px; padding: 0 6px; }
+.slot .predict { top: 40%; font-size: 11px; }
+.slot .evo-stack { bottom: 3px; left: -4px; }
+/* la mano asoma por abajo y sube al pasar por encima: así el tablero cabe en pantalla */
+.g-hand { position: sticky; bottom: 0; z-index: 20; height: 136px; padding-top: 4px; clip-path: inset(-400px -100vw 0 -100vw); pointer-events: none; }
+.g-hand .hand-card { pointer-events: auto; translate: 0 34px; }
+.g-hand .hand-card:hover, .g-hand .hand-card:focus-visible, .g-hand .hand-card.pending { translate: 0 0; }
+@media (max-width: 1100px) {
+  .game {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "foe me" "board board" "action action" "hand hand" "log log";
+  }
+}
+@media (max-width: 760px) {
+  .game { grid-template-columns: minmax(0, 1fr); grid-template-areas: "foe" "board" "action" "me" "hand" "log"; gap: 10px; }
+  .g-board { padding: 6px; }
+  .formation { padding: 8px 4px; gap: 8px; }
+  .slot { --fs: 2.8px; }
+  .active-slot { --fs: 3.7px; }
+  .bench-grid { gap: 6px 8px; }
+  .g-hand { position: static; height: auto; clip-path: none; justify-content: safe center; overflow-x: auto; overflow-y: hidden; padding: 40px 24px 12px; scrollbar-width: thin; }
+  .g-hand .hand-card { translate: none; }
+  .g-foe .player-panel, .g-me .player-panel { flex-direction: row; flex-wrap: wrap; }
+}
+/* las cartas de la mano que asoman por abajo no deben alargar la página */
+.view-jugar { overflow: clip; padding-top: 10px; }
+@media (max-width: 760px) { .view-jugar { overflow: visible; } }

@@ -5,6 +5,8 @@
 
 const START_LIFE = 20;
 const HAND_LIMIT = 7;
+const BENCH_SIZE = 6;     // casillas de preparación
+const RETREAT_COST = 1;   // energía para cambiar de atacante
 let UID_SEQ = 1;
 
 function shuffle(arr) {
@@ -20,6 +22,7 @@ function makePlayer(name, deckIds, isAI) {
     name, isAI, life: START_LIFE,
     deck: shuffle(deckIds.map(id => ({ uid: UID_SEQ++, id }))),
     hand: [], board: [], energies: [], discard: [],
+    activeUid: null,      // Pokémon en la casilla de ataque (el resto de board es el banquillo)
     lost: false,
   };
 }
@@ -28,8 +31,7 @@ function createGame(humanDeck, aiDeck, difficulty, rivalName) {
   const g = {
     players: [makePlayer('Tú', humanDeck, false), makePlayer(rivalName, aiDeck, true)],
     active: Math.random() < 0.5 ? 0 : 1,
-    turn: 0, phase: 'main', energyPlayed: false, attacked: false,
-    combat: null, winner: null, difficulty, log: [], fx: [],
+    turn: 0, phase: 'main', energyPlayed: false, attacked: false, retreated: false, winner: null, difficulty, log: [], fx: [],
     emit: () => {},
   };
   for (let i = 0; i < 2; i++) openingHand(g.players[i]);
@@ -218,8 +220,8 @@ function canCast(g, pIdx, inst) {
   if (card.kind === 'energia') return !g.energyPlayed;
   if (!canPay(pl, card.cost)) return false;
   if (card.kind === 'pokemon') {
-    if (card.evo && evoBases(g, pIdx, card).length === 0) return false;
-    return true;
+    if (card.evo) return evoBases(g, pIdx, card).length > 0;
+    return !benchFull(pl);
   }
   const te = targetEffect(card);
   if (te && validTargets(g, pIdx, te).length === 0) return false;
@@ -268,8 +270,10 @@ function castCard(g, pIdx, handUid, choice = {}) {
         damage: 0, cAtk: 0, cDef: 0, tAtk: 0, tDef: 0, dead: false,
       };
       pl.board.push(creature);
+      const toActive = !getActive(pl);
+      if (toActive) pl.activeUid = creature.uid;
       fx(g, { t: 'enter', uid: creature.uid });
-      log(g, `${who} <b>${card.name}</b>.`, 'play');
+      log(g, `${who} <b>${card.name}</b> ${toActive ? 'en la casilla de ataque' : 'en el banquillo'}.`, 'play');
     }
     if (pIdx === 0) g.emit('playPokemon', { type: card.type });
     if (card.enter) resolveEffects(g, pIdx, card.enter, choice.target, card);
@@ -428,9 +432,14 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
   }
 }
 
+function removeFromBoard(pl, c) {
+  pl.board.splice(pl.board.indexOf(c), 1);
+  if (pl.activeUid === c.uid) pl.activeUid = null;
+}
+
 function bounce(g, c) {
   const pl = g.players[c.owner];
-  pl.board.splice(pl.board.indexOf(c), 1);
+  removeFromBoard(pl, c);
   fx(g, { t: 'bounce', uid: c.uid });
   pl.hand.push({ uid: UID_SEQ++, id: c.id });
   c.under.forEach(id => pl.discard.push(id));
@@ -463,9 +472,8 @@ function checkState(g) {
 
 function die(g, c) {
   const pl = g.players[c.owner];
-  const i = pl.board.indexOf(c);
-  if (i < 0) return;
-  pl.board.splice(i, 1);
+  if (!pl.board.includes(c)) return;
+  removeFromBoard(pl, c);
   fx(g, { t: 'ko', uid: c.uid });
   const card = CARDS[c.id];
   c.under.forEach(id => pl.discard.push(id));
@@ -485,6 +493,7 @@ function startTurn(g) {
   g.turn++;
   g.energyPlayed = false;
   g.attacked = false;
+  g.retreated = false;
   g.phase = 'main';
   pl.energies.forEach(e => { e.tapped = false; });
   pl.board.forEach(c => {
@@ -516,7 +525,8 @@ function endTurn(g) {
   const pl = g.players[g.active];
   runPassives(g, 'endTurn');
   if (g.winner !== null) return;
-  for (const p of g.players) p.board.forEach(c => { c.damage = 0; c.tAtk = 0; c.tDef = 0; });
+  // el daño se mantiene entre turnos; solo caducan las mejoras temporales
+  for (const p of g.players) p.board.forEach(c => { c.tAtk = 0; c.tDef = 0; });
   while (pl.hand.length > HAND_LIMIT) {
     // descarta la carta más cara
     pl.hand.sort((a, b) => costTotal(CARDS[a.id].cost) - costTotal(CARDS[b.id].cost));
@@ -524,121 +534,150 @@ function endTurn(g) {
     pl.discard.push(c.id);
     log(g, `${g.active === 0 ? 'Descartas' : pl.name + ' descarta'} ${CARDS[c.id].name} (límite de mano).`);
   }
-  g.combat = null;
   g.active = opp(g.active);
   startTurn(g);
+}
+
+/* ---------------- Casillas: atacante y banquillo ---------------- */
+// Cada entrenador tiene 1 casilla de ataque y 6 de banquillo (preparación).
+function getActive(pl) { return pl.board.find(c => c.uid === pl.activeUid) || null; }
+function benchOf(pl) { return pl.board.filter(c => c.uid !== pl.activeUid); }
+function benchFull(pl) { return benchOf(pl).length >= BENCH_SIZE && getActive(pl) !== null; }
+
+// Sube un Pokémon del banquillo a la casilla de ataque vacía (gratis)
+function canPromote(g, pIdx) {
+  const pl = g.players[pIdx];
+  return isMyMain(g, pIdx) && !getActive(pl) && pl.board.length > 0;
+}
+function promote(g, pIdx, uid) {
+  const pl = g.players[pIdx];
+  if (!canPromote(g, pIdx)) return false;
+  const c = pl.board.find(x => x.uid === uid);
+  if (!c) return false;
+  pl.activeUid = c.uid;
+  fx(g, { t: 'promote', uid: c.uid });
+  log(g, `${pIdx === 0 ? 'Subes' : pl.name + ' sube'} a <b>${CARDS[c.id].name}</b> a la casilla de ataque.`, 'play');
+  return true;
+}
+
+// Cambia el atacante por uno del banquillo: 1 energía, una vez por turno
+function canRetreat(g, pIdx) {
+  const pl = g.players[pIdx];
+  const a = getActive(pl);
+  return isMyMain(g, pIdx) && !!a && !a.frozen && !g.retreated && benchOf(pl).length > 0 && canPay(pl, { generic: RETREAT_COST });
+}
+function retreat(g, pIdx, uid) {
+  const pl = g.players[pIdx];
+  if (!canRetreat(g, pIdx)) return false;
+  const c = benchOf(pl).find(x => x.uid === uid);
+  if (!c) return false;
+  const old = getActive(pl);
+  pay(pl, { generic: RETREAT_COST });
+  pl.activeUid = c.uid;
+  g.retreated = true;
+  fx(g, { t: 'promote', uid: c.uid });
+  log(g, `${pIdx === 0 ? 'Retiras' : pl.name + ' retira'} a ${CARDS[old.id].name} y ${pIdx === 0 ? 'subes' : 'sube'} a <b>${CARDS[c.id].name}</b>.`, 'play');
+  return true;
 }
 
 /* ---------------- Combate ---------------- */
 function canAttack(g, c) {
   return !isSupport(c) && !c.tapped && !c.sick && getAtk(g, c) > 0;
 }
-function canBlock(g, blocker, attacker) {
-  if (blocker.tapped) return false;
-  if (hasKw(attacker, 'volar') && !hasKw(blocker, 'volar') && !hasKw(blocker, 'alcance')) return false;
+// ¿Puede el defensor devolver el golpe? (dormido/congelado no; contra Volar hace falta Volar o Alcance)
+function canCounter(g, def, att) {
+  if (def.tapped || getAtk(g, def) <= 0) return false;
+  if (hasKw(att, 'volar') && !hasKw(def, 'volar') && !hasKw(def, 'alcance')) return false;
   return true;
 }
-
-function declareAttack(g, uids) {
-  const pl = g.players[g.active];
-  const attackers = uids.map(uid => pl.board.find(c => c.uid === uid)).filter(c => c && canAttack(g, c));
-  g.attacked = true;
-  if (!attackers.length) return false;
-  attackers.forEach(c => { if (!hasKw(c, 'vigilancia')) c.tapped = true; });
-  g.combat = { attackers: attackers.map(c => ({ uid: c.uid, blocker: null })) };
-  g.phase = 'block';
-  log(g, `${g.active === 0 ? 'Atacas' : pl.name + ' ataca'} con ${attackers.map(c => CARDS[c.id].name).join(', ')}.`, 'attack');
-  return true;
+function canAttackNow(g, pIdx) {
+  const a = getActive(g.players[pIdx]);
+  return isMyMain(g, pIdx) && !g.attacked && !!a && canAttack(g, a);
 }
 
-// blocks: { attackerUid: blockerUid }
-function setBlocks(g, blocks) {
-  const used = new Set();
-  for (const a of g.combat.attackers) {
-    const b = blocks[a.uid];
-    if (!b || used.has(b)) continue;
-    const bc = findCreature(g, b), ac = findCreature(g, a.uid);
-    if (bc && ac && bc.owner !== g.active && canBlock(g, bc, ac)) {
-      a.blocker = b;
-      used.add(b);
-    }
-  }
+// Quién golpea primero: Primer golpe (atacando o defendiendo) y Vigilancia (solo defendiendo)
+function strikeOrder(att, def) {
+  const aFirst = hasKw(att, 'primerGolpe');
+  const dFirst = hasKw(def, 'primerGolpe') || hasKw(def, 'vigilancia');
+  if (aFirst && !dFirst) return 'att';
+  if (dFirst && !aFirst) return 'def';
+  return 'both';
 }
 
-function resolveCombat(g) {
+// El atacante del jugador activo ataca. Devuelve un resumen para la interfaz.
+function attack(g) {
   const atkIdx = g.active, defIdx = opp(atkIdx);
-  const pairs = g.combat.attackers.map(a => ({
-    a: findCreature(g, a.uid),
-    b: a.blocker ? findCreature(g, a.blocker) : null,
-    blocked: !!a.blocker,
-  })).filter(p => p.a);
+  if (!canAttackNow(g, atkIdx)) return null;
+  const me = g.players[atkIdx], foe = g.players[defIdx];
+  const a = getActive(me), d = getActive(foe);
+  g.attacked = true;
+  const atkName = CARDS[a.id].name;
+  const foeName = defIdx === 0 ? 'ti' : foe.name;
+  const base = getAtk(g, a);
+  const result = { attacker: a.uid, defender: d ? d.uid : null, ko: false, attDied: false, direct: false };
 
-  pairs.forEach(p => {
-    if (p.b) log(g, `${CARDS[p.b.id].name} bloquea a ${CARDS[p.a.id].name}.`, 'block');
-  });
-
-  const anyFS = pairs.some(p => hasKw(p.a, 'primerGolpe') || (p.b && hasKw(p.b, 'primerGolpe')));
-  const steps = anyFS ? [true, false] : [null];
-  const strikes = (c, step) => step === null || hasKw(c, 'primerGolpe') === step;
-  const alive = c => c && g.players[c.owner].board.includes(c) && !c.dead;
-
-  for (const step of steps) {
-    const events = [];
-    for (const p of pairs) {
-      if (!alive(p.a)) continue;
-      // Daño del atacante
-      if (strikes(p.a, step)) {
-        let total = getAtk(g, p.a);
-        if (p.blocked) {
-          if (alive(p.b)) {
-            total = combatDamage(g, p.a, p.b);
-            const weak = isWeak(CARDS[p.a.id], CARDS[p.b.id]);
-            const lethal = hasKw(p.a, 'veneno') ? Math.min(1, Math.max(0, hpLeft(g, p.b))) : Math.max(0, hpLeft(g, p.b));
-            const toBlocker = hasKw(p.a, 'arrollar') ? Math.min(total, Math.max(lethal, 0)) : total;
-            const excess = hasKw(p.a, 'arrollar') ? total - toBlocker : 0;
-            events.push({ kind: 'c', src: p.a, tgt: p.b, n: toBlocker, weak });
-            if (excess > 0) events.push({ kind: 'p', src: p.a, idx: defIdx, n: excess, trample: true });
-          } else if (hasKw(p.a, 'arrollar')) {
-            events.push({ kind: 'p', src: p.a, idx: defIdx, n: total, trample: true });
-          }
-        } else {
-          events.push({ kind: 'p', src: p.a, idx: defIdx, n: total });
-        }
-      }
-      // Daño del bloqueador
-      if (p.blocked && alive(p.b) && strikes(p.b, step)) {
-        const n = combatDamage(g, p.b, p.a);
-        events.push({ kind: 'c', src: p.b, tgt: p.a, n, weak: isWeak(CARDS[p.b.id], CARDS[p.a.id]) });
-      }
-    }
-    // Aplicar daño simultáneo
-    for (const ev of events) {
-      if (ev.n <= 0) continue;
-      if (ev.kind === 'c') {
-        damageCreature(g, ev.tgt, ev.n);
-        if (hasKw(ev.src, 'veneno')) ev.tgt.dead = true;
-        log(g, `${CARDS[ev.src.id].name} inflige ${ev.n} a ${CARDS[ev.tgt.id].name}${ev.weak ? ' (¡debilidad ×2!)' : ''}.`, 'dmg');
-      } else {
-        damagePlayer(g, ev.idx, ev.n, ev.src.owner);
-        log(g, `${CARDS[ev.src.id].name} inflige ${ev.n} a ${ev.idx === 0 ? 'ti' : g.players[ev.idx].name}${ev.trample ? ' (arrollar)' : ''}.`, 'dmg');
-      }
-      if (hasKw(ev.src, 'drenaje')) gainLife(g, ev.src.owner, ev.n);
-    }
+  // Sin Pokémon atacante rival: golpe directo al entrenador
+  if (!d) {
+    log(g, `${atkName} ataca directamente a ${foeName}: no tiene Pokémon atacante.`, 'attack');
+    damagePlayer(g, defIdx, base, atkIdx);
+    log(g, `${atkName} inflige ${base} a ${foeName}.`, 'dmg');
+    if (hasKw(a, 'drenaje')) gainLife(g, atkIdx, base);
+    result.direct = true;
     checkState(g);
-    if (g.winner !== null) break;
+    return result;
   }
 
-  g.combat = null;
-  if (g.winner === null) g.phase = 'main';
+  log(g, `${atkName} ataca a ${CARDS[d.id].name}.`, 'attack');
+  const counter = canCounter(g, d, a);
+  const order = strikeOrder(a, d);
+  const hpBefore = hpLeft(g, d);
+  let dealt = 0;
+  const hit = (src, tgt) => {
+    const n = combatDamage(g, src, tgt);
+    if (n <= 0) return 0;
+    damageCreature(g, tgt, n);
+    if (hasKw(src, 'veneno')) tgt.dead = true;
+    log(g, `${CARDS[src.id].name} inflige ${n} a ${CARDS[tgt.id].name}${isWeak(CARDS[src.id], CARDS[tgt.id]) ? ' (¡debilidad ×2!)' : ''}.`, 'dmg');
+    if (hasKw(src, 'drenaje')) gainLife(g, src.owner, n);
+    return n;
+  };
+  const dies = c => c.dead || c.damage >= getDef(g, c);
+
+  if (order === 'att') {
+    dealt = hit(a, d);
+    if (counter && !dies(d)) hit(d, a);
+  } else if (order === 'def') {
+    if (counter) hit(d, a);
+    if (!dies(a)) dealt = hit(a, d);
+  } else {
+    dealt = hit(a, d);
+    if (counter) hit(d, a);
+  }
+  if (!counter && getAtk(g, d) > 0 && !d.tapped && !dies(d)) log(g, `${CARDS[d.id].name} no puede devolver el golpe a un Pokémon con Volar.`);
+
+  result.ko = dies(d);
+  result.attDied = dies(a);
+  // Regla principal: si cae el atacante rival, el nuestro golpea también al entrenador
+  if (result.ko) {
+    const excess = hasKw(a, 'arrollar') ? Math.max(0, dealt - Math.max(0, hpBefore)) : 0;
+    const n = base + excess;
+    if (n > 0) {
+      damagePlayer(g, defIdx, n, atkIdx);
+      log(g, `¡${CARDS[d.id].name} cae! ${atkName} inflige ${n} a ${foeName}${excess ? ' (arrollar)' : ''}.`, 'big');
+    }
+  }
+  checkState(g);
+  return result;
 }
 
-// Predicción de un enfrentamiento (usada por la IA y la interfaz)
+// Predicción del enfrentamiento entre dos Pokémon atacantes (IA e interfaz)
 function simulateFight(g, a, b) {
-  const aDmg = combatDamage(g, a, b), bDmg = combatDamage(g, b, a);
+  const aDmg = combatDamage(g, a, b);
+  const bDmg = canCounter(g, b, a) ? combatDamage(g, b, a) : 0;
   const aKills = aDmg > 0 && (aDmg >= hpLeft(g, b) || hasKw(a, 'veneno'));
   const bKills = bDmg > 0 && (bDmg >= hpLeft(g, a) || hasKw(b, 'veneno'));
-  const aFS = hasKw(a, 'primerGolpe'), bFS = hasKw(b, 'primerGolpe');
-  if (aFS && !bFS) return { blkDies: aKills, attDies: !aKills && bKills };
-  if (bFS && !aFS) return { attDies: bKills, blkDies: !bKills && aKills };
+  const order = strikeOrder(a, b);
+  if (order === 'att') return { blkDies: aKills, attDies: !aKills && bKills };
+  if (order === 'def') return { attDies: bKills, blkDies: !bKills && aKills };
   return { attDies: bKills, blkDies: aKills };
 }

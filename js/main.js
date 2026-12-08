@@ -199,15 +199,17 @@ function rulesHTML() {
             <ol>
               <li>Enderezas tus cartas y robas 1 carta.</li>
               <li><b>Fase principal:</b> juega 1 Energía por turno y cartas pagando su coste.</li>
-              <li><b>Combate:</b> elige atacantes. El rival decide qué Pokémon bloquean.</li>
-              <li>Fase principal 2 y terminar turno. El daño de los Pokémon se cura al final de cada turno.</li>
+              <li><b>Ataque:</b> tu Pokémon de la casilla de ataque golpea al atacante rival (1 vez por turno). Si lo derrota, también resta su ATK a los PV del rival.</li>
+              <li>Puedes seguir jugando cartas y terminar el turno. El daño de los Pokémon <b>no se cura</b> solo.</li>
             </ol>
+            <h4>El tablero</h4>
+            <p>7 casillas: la <b>casilla de ataque</b> arriba y <b>6 de banquillo</b> (2 filas de 3). Los Pokémon nuevos van al banquillo (o a la casilla de ataque si está vacía). Con la casilla vacía, sube gratis uno del banquillo. Cambiar de atacante cuesta 1 energía (una vez por turno). Si el rival no tiene atacante, le golpeas directamente.</p>
           </div>
           <div>
             <h4>Tipos de carta</h4>
             <p><b>Energía</b>: se gira para pagar costes. Los símbolos de tipo exigen energía de ese tipo; el número se paga con cualquiera.</p>
             <p><b>Pokémon</b>: tienen <span class="lg-badge atk">ATK</span> (daño que hacen) y <span class="lg-badge hp">PS</span> (vida). Caen K.O. si reciben tanto daño como sus PS. No pueden atacar el turno que entran (salvo con Prisa).</p>
-            <p><b>Pokémon de apoyo</b>: no atacan, pero tienen una habilidad <b>pasiva</b> que funciona mientras estén en juego (curarte, mejorar a tus Pokémon, dar energía…). Sí pueden bloquear.</p>
+            <p><b>Pokémon de apoyo</b>: no atacan, pero tienen una habilidad <b>pasiva</b> que funciona mientras estén en juego (curarte, mejorar a tus Pokémon, dar energía…). Pueden ocupar la casilla de ataque para aguantar golpes.</p>
             <p><b>Evoluciones</b> (Fase 1 y 2): se juegan encima de su preevolución. Curan su daño y pueden atacar si la preevolución ya podía.</p>
             <p><b>Movimientos (MT)</b> y <b>Entrenadores</b>: efectos de un solo uso.</p>
             <p><b>Pokémon EX</b>: muy poderosos, pero si caen su entrenador pierde 3 PV.</p>

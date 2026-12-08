@@ -30,12 +30,13 @@ No necesita instalación: abre `index.html` en el navegador (o publícalo con Gi
 
 - 20 PV, 7 cartas iniciales, 1 robo por turno (no en el primer turno del juego).
 - **Energía**: 1 por turno; se gira automáticamente para pagar. Los símbolos de tipo exigen ese tipo y el número se paga con cualquiera.
-- **Pokémon**: tienen **ATK** (daño que hacen) y **PS** (vida). No atacan el turno que entran salvo con *Prisa*. Caen K.O. si reciben tanto daño como sus PS. El daño se cura al final de cada turno.
-- **Pokémon de apoyo**: no atacan; a cambio tienen una habilidad **pasiva** siempre activa (auras que mejoran a tus Pokémon o debilitan a los rivales, curación o daño al final del turno, dormir rivales, robar cartas o servir como energía). Pueden bloquear.
+- **Pokémon**: tienen **ATK** (daño que hacen) y **PS** (vida). No atacan el turno que entran salvo con *Prisa*. Caen K.O. si acumulan tanto daño como sus PS; el daño se mantiene entre turnos.
+- **Pokémon de apoyo**: no atacan; a cambio tienen una habilidad **pasiva** siempre activa (auras que mejoran a tus Pokémon o debilitan a los rivales, curación o daño al final del turno, dormir rivales, robar cartas o servir como energía). Pueden ocupar la casilla de ataque para aguantar golpes.
 - **Evoluciones** (Fase 1/2): se juegan sobre su preevolución, curan el daño y pueden atacar si la preevolución ya podía.
 - **Movimientos (MT)** y **Entrenadores**: efectos de un solo uso.
 - **Pokémon EX**: si es derrotado, su entrenador pierde 3 PV.
-- **Combate**: tú eliges atacantes y el defensor asigna bloqueadores (uno por atacante).
+- **Tablero**: 7 casillas por jugador: la **casilla de ataque** y 6 de **banquillo** (2 filas de 3). Los Pokémon nuevos van al banquillo, o a la casilla de ataque si está vacía. Con la casilla vacía subes gratis uno del banquillo; cambiar de atacante cuesta 1 energía (una vez por turno).
+- **Combate**: una vez por turno tu atacante golpea al atacante rival, que devuelve el golpe. Si el atacante rival cae, el tuyo también resta su ATK a la vida del rival; si el rival no tiene atacante, el golpe va directo a su vida. El daño de los Pokémon se mantiene entre turnos.
 - **Debilidad**: en combate se inflige doble daño al tipo débil (Fuego → Planta, Agua → Fuego/Lucha, etc.).
 - **Habilidades**: Volar, Alcance, Prisa, Primer golpe, Arrollar, Veneno, Drenaje y Vigilancia.
 

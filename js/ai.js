@@ -240,75 +240,47 @@ function aiNextAction(g, pIdx) {
   return options[0];
 }
 
-function aiChooseAttackers(g, pIdx) {
-  const me = g.players[pIdx], foe = g.players[opp(pIdx)];
-  const ready = me.board.filter(c => canAttack(g, c));
-  if (!ready.length) return [];
-  const blockers = foe.board.filter(c => !c.tapped);
-  const totalAtk = ready.reduce((s, c) => s + getAtk(g, c), 0);
-
-  // Ataque total si es probablemente letal
-  const evasive = ready.filter(c => !blockers.some(b => canBlock(g, b, c)));
-  const evasiveDmg = evasive.reduce((s, c) => s + getAtk(g, c), 0);
-  if (evasiveDmg >= foe.life) return evasive.map(c => c.uid);
-  if (g.difficulty !== 'facil' && totalAtk >= foe.life && ready.length > blockers.length + 1) return ready.map(c => c.uid);
-
-  let attackers = [];
-  for (const c of ready) {
-    const possible = blockers.filter(b => canBlock(g, b, c));
-    if (!possible.length) { attackers.push(c); continue; }
-    const bad = possible.some(b => { const r = simulateFight(g, c, b); return r.attDies && !r.blkDies; });
-    const badTrade = possible.some(b => {
-      const r = simulateFight(g, c, b);
-      return r.attDies && r.blkDies && creatureValue(g, b) < creatureValue(g, c) - 1;
-    });
-    if (!bad && !badTrade) attackers.push(c);
-    else if (g.difficulty === 'facil' && Math.random() < 0.3) attackers.push(c);
+/* ---------------- Casilla de ataque ---------------- */
+// Valor de tener a c como atacante frente al atacante rival actual
+function matchupValue(g, c) {
+  const foeActive = getActive(g.players[opp(c.owner)]);
+  let v = creatureValue(g, c) * 0.3 + hpLeft(g, c);
+  if (isSupport(c)) v -= 8;
+  if (canAttack(g, c)) v += 6;
+  if (foeActive) {
+    const r = simulateFight(g, c, foeActive);
+    if (r.blkDies && !r.attDies) v += 10;
+    else if (r.attDies && !r.blkDies) v -= 8;
+    // también cuenta cómo aguanta el contraataque en el turno rival
+    const back = simulateFight(g, foeActive, c);
+    if (back.blkDies) v -= 5;
   }
-
-  // Defensa: en normal/difícil deja bloqueadores si el rival amenaza con matar
-  if (g.difficulty !== 'facil') {
-    const threat = foe.board.reduce((s, c) => s + getAtk(g, c), 0);
-    if (threat >= me.life - 2) {
-      attackers.sort((a, b) => getAtk(g, b) - getAtk(g, a));
-      const keep = Math.min(attackers.length, foe.board.length);
-      const keepers = attackers.filter(c => !hasKw(c, 'vigilancia')).slice(-keep);
-      attackers = attackers.filter(c => !keepers.includes(c) || evasiveDmg + getAtk(g, c) >= foe.life);
-    }
-  }
-  return attackers.map(c => c.uid);
+  return v;
 }
 
-function aiChooseBlocks(g, defIdx) {
-  const me = g.players[defIdx];
-  const attackers = g.combat.attackers.map(a => findCreature(g, a.uid)).filter(Boolean);
-  attackers.sort((a, b) => getAtk(g, b) - getAtk(g, a));
-  const available = me.board.filter(c => !c.tapped);
-  const blocks = {};
-  const used = new Set();
-  const free = () => available.filter(b => !used.has(b.uid));
+function aiChoosePromotion(g, pIdx) {
+  const bench = benchOf(g.players[pIdx]);
+  if (!bench.length) return null;
+  if (g.difficulty === 'facil' && Math.random() < 0.4) return bench[Math.floor(Math.random() * bench.length)].uid;
+  return bench.slice().sort((a, b) => matchupValue(g, b) - matchupValue(g, a))[0].uid;
+}
 
-  for (const a of attackers) {
-    const cands = free().filter(b => canBlock(g, b, a));
-    if (!cands.length) continue;
-    if (g.difficulty === 'facil' && Math.random() < 0.3) continue;
-    const results = cands.map(b => ({ b, r: simulateFight(g, a, b) }));
-    const kill = results.filter(x => x.r.attDies && !x.r.blkDies).sort((x, y) => creatureValue(g, x.b) - creatureValue(g, y.b));
-    const wall = results.filter(x => !x.r.blkDies).sort((x, y) => creatureValue(g, x.b) - creatureValue(g, y.b));
-    const trade = results.filter(x => x.r.attDies && x.r.blkDies && creatureValue(g, x.b) <= creatureValue(g, a) + 1);
-    const pick = (kill[0] || wall[0] || trade[0] || null);
-    if (pick) { blocks[a.uid] = pick.b.uid; used.add(pick.b.uid); }
-  }
+// ¿Merece la pena cambiar de atacante pagando 1 energía?
+function aiChooseRetreat(g, pIdx) {
+  if (g.difficulty === 'facil' || !canRetreat(g, pIdx)) return null;
+  const pl = g.players[pIdx];
+  const cur = getActive(pl);
+  const best = benchOf(pl).sort((a, b) => matchupValue(g, b) - matchupValue(g, a))[0];
+  return best && matchupValue(g, best) > matchupValue(g, cur) + 8 ? best.uid : null;
+}
 
-  // Bloqueos de emergencia si el daño entrante es letal
-  const incoming = () => attackers.filter(a => !blocks[a.uid]).reduce((s, a) => s + getAtk(g, a), 0);
-  if (incoming() >= me.life) {
-    const unblocked = attackers.filter(a => !blocks[a.uid]).sort((a, b) => getAtk(g, b) - getAtk(g, a));
-    for (const a of unblocked) {
-      if (incoming() < me.life) break;
-      const cands = free().filter(b => canBlock(g, b, a)).sort((x, y) => creatureValue(g, x) - creatureValue(g, y));
-      if (cands.length) { blocks[a.uid] = cands[0].uid; used.add(cands[0].uid); }
-    }
-  }
-  return blocks;
+function aiShouldAttack(g, pIdx) {
+  if (!canAttackNow(g, pIdx)) return false;
+  const a = getActive(g.players[pIdx]);
+  const d = getActive(g.players[opp(pIdx)]);
+  if (!d) return true;
+  const r = simulateFight(g, a, d);
+  if (r.blkDies) return true;
+  if (!r.attDies) return true; // el daño se acumula: desgasta al rival
+  return g.difficulty === 'facil' && Math.random() < 0.3;
 }
