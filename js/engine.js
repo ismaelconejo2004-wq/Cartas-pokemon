@@ -7,6 +7,7 @@ const START_LIFE = 20;
 const HAND_LIMIT = 7;
 const BENCH_SIZE = 6;     // casillas de preparación
 const RETREAT_COST = 1;   // energía para cambiar de atacante
+const SETUP_MAX = 3;      // Pokémon básicos que se colocan gratis en el turno 0
 let UID_SEQ = 1;
 
 function shuffle(arr) {
@@ -30,14 +31,75 @@ function makePlayer(name, deckIds, isAI) {
 function createGame(humanDeck, aiDeck, difficulty, rivalName) {
   const g = {
     players: [makePlayer('Tú', humanDeck, false), makePlayer(rivalName, aiDeck, true)],
-    active: Math.random() < 0.5 ? 0 : 1,
-    turn: 0, phase: 'main', energyPlayed: false, attacked: false, retreated: false, winner: null, difficulty, log: [], fx: [],
+    active: null, first: null,
+    turn: 0, phase: 'setup', energyPlayed: false, attacked: false, retreated: false, winner: null, difficulty, log: [], fx: [],
     emit: () => {},
   };
   for (let i = 0; i < 2; i++) openingHand(g.players[i]);
-  log(g, `Empieza ${g.active === 0 ? 'tú' : g.players[1].name}.`);
-  startTurn(g);
+  log(g, '— Turno 0: preparación —', 'turn');
   return g;
+}
+
+/* ---------------- Turno 0: moneda y preparación ---------------- */
+// Lanza la moneda: devuelve 'cara' o 'cruz'
+function flipCoin() { return Math.random() < 0.5 ? 'cara' : 'cruz'; }
+
+function isSetupBasic(card) { return card.kind === 'pokemon' && !card.evo; }
+function setupCount(pl) { return pl.board.length; }
+
+// En el turno 0 cada jugador coloca gratis hasta SETUP_MAX Pokémon básicos
+function canSetupPlace(g, pIdx, inst) {
+  return g.phase === 'setup' && isSetupBasic(cardOf(inst)) && setupCount(g.players[pIdx]) < SETUP_MAX;
+}
+
+function setupPlace(g, pIdx, handUid) {
+  const pl = g.players[pIdx];
+  const i = pl.hand.findIndex(c => c.uid === handUid);
+  if (i < 0 || !canSetupPlace(g, pIdx, pl.hand[i])) return false;
+  const inst = pl.hand.splice(i, 1)[0];
+  const c = {
+    uid: inst.uid, id: inst.id, owner: pIdx, under: [],
+    tapped: false, sick: false, frozen: false,
+    damage: 0, cAtk: 0, cDef: 0, tAtk: 0, tDef: 0, dead: false,
+  };
+  pl.board.push(c);
+  if (!getActive(pl)) pl.activeUid = c.uid;
+  fx(g, { t: 'enter', uid: c.uid });
+  return true;
+}
+
+// Durante la preparación: devolver a la mano un Pokémon colocado
+function setupReturn(g, pIdx, uid) {
+  const pl = g.players[pIdx];
+  if (g.phase !== 'setup') return false;
+  const i = pl.board.findIndex(c => c.uid === uid);
+  if (i < 0) return false;
+  const c = pl.board.splice(i, 1)[0];
+  pl.hand.push({ uid: c.uid, id: c.id });
+  if (pl.activeUid === uid) pl.activeUid = pl.board.length ? pl.board[0].uid : null;
+  return true;
+}
+
+// Durante la preparación: elegir qué Pokémon colocado ocupa la casilla de ataque
+function setupSetActive(g, pIdx, uid) {
+  const pl = g.players[pIdx];
+  if (g.phase !== 'setup' || !pl.board.some(c => c.uid === uid)) return false;
+  pl.activeUid = uid;
+  return true;
+}
+
+// Termina el turno 0 y empieza la partida con quien ganó la moneda
+function beginGame(g, first) {
+  if (g.phase !== 'setup') return;
+  g.players.forEach((pl, i) => {
+    const names = pl.board.map(c => (c.uid === pl.activeUid ? '<b>' : '') + CARDS[c.id].name + (c.uid === pl.activeUid ? '</b>' : ''));
+    log(g, `${i === 0 ? 'Colocas' : pl.name + ' coloca'}: ${names.length ? names.join(', ') : 'ningún Pokémon'}.`, 'play');
+  });
+  g.first = first;
+  g.active = first;
+  g.phase = 'main';
+  log(g, `Empieza ${first === 0 ? 'tú' : g.players[1].name}. Quien empieza no roba ni ataca en su primer turno.`);
+  startTurn(g);
 }
 
 // Mano inicial con "mulligan" automático gratuito si la energía es muy desequilibrada
@@ -48,7 +110,18 @@ function openingHand(pl) {
     shuffle(pl.deck);
     for (let i = 0; i < 7; i++) pl.hand.push(pl.deck.pop());
     const en = pl.hand.filter(c => CARDS[c.id].kind === 'energia').length;
-    if (en >= 2 && en <= 4) return;
+    const basic = pl.hand.some(c => isSetupBasic(CARDS[c.id]));
+    if (en >= 2 && en <= 4 && basic) return;
+  }
+  // garantiza al menos un Pokémon básico para el turno 0
+  if (!pl.hand.some(c => isSetupBasic(CARDS[c.id]))) {
+    const di = pl.deck.findIndex(c => isSetupBasic(CARDS[c.id]));
+    if (di >= 0) {
+      const hi = pl.hand.findIndex(c => CARDS[c.id].kind !== 'energia');
+      const swap = pl.deck.splice(di, 1)[0];
+      pl.deck.push(...pl.hand.splice(hi >= 0 ? hi : 0, 1, swap));
+      shuffle(pl.deck);
+    }
   }
 }
 
@@ -210,7 +283,7 @@ function evoBases(g, pIdx, card) {
 }
 
 function isMyMain(g, pIdx) {
-  return !g.winner && g.active === pIdx && g.phase === 'main';
+  return g.winner === null && g.active === pIdx && g.phase === 'main';
 }
 
 function canCast(g, pIdx, inst) {
@@ -590,9 +663,11 @@ function canCounter(g, def, att) {
   if (hasKw(att, 'volar') && !hasKw(def, 'volar') && !hasKw(def, 'alcance')) return false;
   return true;
 }
+// Quien empieza la partida no puede atacar en su primer turno (turno 1)
+function firstTurnLock(g) { return g.turn === 1; }
 function canAttackNow(g, pIdx) {
   const a = getActive(g.players[pIdx]);
-  return isMyMain(g, pIdx) && !g.attacked && !!a && canAttack(g, a);
+  return isMyMain(g, pIdx) && !firstTurnLock(g) && !g.attacked && !!a && canAttack(g, a);
 }
 
 // Quién golpea primero: Primer golpe (atacando o defendiendo) y Vigilancia (solo defendiendo)

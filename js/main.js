@@ -13,6 +13,12 @@ const App = {
     $$('#nav [data-view]').forEach(b => b.onclick = () => App.show(b.dataset.view));
     State.onChange(() => App.updateHeader());
     App.updateHeader();
+    Sfx.updateButton();
+    $('#sound-toggle').onclick = () => Sfx.toggle();
+    // M: silenciar / activar el sonido (fuera de campos de texto)
+    document.addEventListener('keydown', e => {
+      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.matches && e.target.matches('input, textarea, select'))) Sfx.toggle();
+    });
     App.show('inicio');
   },
 
@@ -195,6 +201,8 @@ function rulesHTML() {
           <div>
             <h4>Objetivo</h4>
             <p>Cada entrenador empieza con <b>20 PV</b> y 7 cartas. Ganas si los PV del rival llegan a 0, o si tiene que robar con el mazo vacío.</p>
+            <h4>Antes de empezar</h4>
+            <p>Se lanza una <b>moneda</b>: si aciertas cara o cruz, empiezas tú. Luego, en el <b>turno 0</b>, los dos colocáis gratis hasta 3 Pokémon básicos (el primero va a la casilla de ataque). Quien empieza no roba ni ataca en su primer turno.</p>
             <h4>Tu turno</h4>
             <ol>
               <li>Enderezas tus cartas y robas 1 carta.</li>
@@ -298,13 +306,13 @@ function renderMissions(root) {
     </div>`;
   $$('[data-claim]', root).forEach(b => b.onclick = () => {
     const pts = State.claimMission(+b.dataset.claim);
-    if (pts) toast(`+${pts} puntos · ¡Misión completada!`, 'gold');
+    if (pts) { toast(`+${pts} puntos · ¡Misión completada!`, 'gold'); Sfx.play('reward'); }
     renderMissions(root);
   });
   $$('[data-reroll]', root).forEach(b => b.onclick = () => { State.rerollMission(+b.dataset.reroll); renderMissions(root); toast('Misión cambiada.', 'good'); });
   $$('[data-ach]', root).forEach(b => b.onclick = () => {
     const pts = State.claimAchievement(b.dataset.ach);
-    if (pts) toast(`+${pts} puntos · ¡Logro desbloqueado!`, 'gold');
+    if (pts) { toast(`+${pts} puntos · ¡Logro desbloqueado!`, 'gold'); Sfx.play('reward'); }
     renderMissions(root);
   });
 }

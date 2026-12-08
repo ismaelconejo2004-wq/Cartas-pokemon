@@ -28,7 +28,8 @@ No necesita instalación: abre `index.html` en el navegador (o publícalo con Gi
 
 ### Reglas
 
-- 20 PV, 7 cartas iniciales, 1 robo por turno (no en el primer turno del juego).
+- 20 PV, 7 cartas iniciales (siempre con al menos un Pokémon básico), 1 robo por turno.
+- **Moneda y turno 0**: una moneda (cara o cruz) decide quién empieza. En el turno 0 los dos jugadores colocan gratis hasta 3 Pokémon básicos; el primero va a la casilla de ataque. Quien empieza no roba ni ataca en su primer turno.
 - **Energía**: 1 por turno; se gira automáticamente para pagar. Los símbolos de tipo exigen ese tipo y el número se paga con cualquiera.
 - **Pokémon**: tienen **ATK** (daño que hacen) y **PS** (vida). No atacan el turno que entran salvo con *Prisa*. Caen K.O. si acumulan tanto daño como sus PS; el daño se mantiene entre turnos.
 - **Pokémon de apoyo**: no atacan; a cambio tienen una habilidad **pasiva** siempre activa (auras que mejoran a tus Pokémon o debilitan a los rivales, curación o daño al final del turno, dormir rivales, robar cartas o servir como energía). Pueden ocupar la casilla de ataque para aguantar golpes.
@@ -41,6 +42,12 @@ No necesita instalación: abre `index.html` en el navegador (o publícalo con Gi
 - **Habilidades**: Volar, Alcance, Prisa, Primer golpe, Arrollar, Veneno, Drenaje y Vigilancia.
 
 ### Rarezas y sobres
+
+Al abrir un sobre: tiembla, se rasga, las cartas salen volando y las raras brillan antes de darles la vuelta (chispas y destello para Ultra Raras y Secretas).
+
+### Sonido
+
+Efectos sintetizados con Web Audio (sin archivos): jugar cartas, energía, golpes, K.O., curación, moneda, sobres, victoria y derrota. Botón de altavoz en la barra superior o tecla <kbd>M</kbd> para silenciar.
 
 ● Común · ◆ Poco común · ★ Rara · ★ Rara Holo · ★★ Ultra Rara (EX y legendarios) · ✦ Rara Secreta (Mew, Mewtwo, Lugia, Ho-Oh, variocolores…)
 
@@ -57,6 +64,7 @@ css/styles.css
 js/cards.js          datos: tipos, rarezas, 210 cartas, nº de Pokédex, mazos iniciales, sobres
 js/pokedex.js        descripción breve de cada Pokémon
 js/state.js          guardado, puntos, colección, mazo, misiones y logros
+js/sfx.js            efectos de sonido (Web Audio)
 js/engine.js         reglas: turnos, energía, efectos, combate
 js/ai.js             IA del rival y generación de mazos rivales
 js/icons.js          iconos SVG de la interfaz y símbolos de tipo

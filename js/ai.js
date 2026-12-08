@@ -284,3 +284,19 @@ function aiShouldAttack(g, pIdx) {
   if (!r.attDies) return true; // el daño se acumula: desgasta al rival
   return g.difficulty === 'facil' && Math.random() < 0.3;
 }
+
+// Turno 0: la IA coloca gratis sus mejores Pokémon básicos y elige su atacante
+function aiSetup(g, pIdx) {
+  const pl = g.players[pIdx];
+  const val = inst => { const c = CARDS[inst.id]; return c.atk * 1.2 + c.def + c.kw.length + (c.support ? 1 : 0) + costTotal(c.cost) * 0.8; };
+  let basics = pl.hand.filter(i => isSetupBasic(CARDS[i.id]));
+  if (g.difficulty === 'facil') basics = shuffle(basics.slice());
+  else basics.sort((a, b) => val(b) - val(a));
+  basics.slice(0, SETUP_MAX).forEach(i => setupPlace(g, pIdx, i.uid));
+  // atacante: el mejor luchador (los de apoyo se quedan en el banquillo)
+  const fighters = pl.board.filter(c => !isSupport(c));
+  if (fighters.length && g.difficulty !== 'facil') {
+    fighters.sort((a, b) => (getAtk(g, b) + getDef(g, b)) - (getAtk(g, a) + getDef(g, a)));
+    setupSetActive(g, pIdx, fighters[0].uid);
+  }
+}
