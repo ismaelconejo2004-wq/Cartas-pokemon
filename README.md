@@ -1,0 +1,60 @@
+# ⚡ Duelo de Entrenadores
+
+Juego de cartas para navegador inspirado en la mecánica de *Magic: The Gathering*, ambientado en el universo Pokémon y con las rarezas del JCC original de Pokémon.
+
+Es un proyecto de fans sin ánimo de lucro, sin relación con Nintendo, Game Freak, The Pokémon Company ni Wizards of the Coast. Las ilustraciones son emojis: no se usan imágenes oficiales.
+
+## Cómo jugar
+
+No necesita instalación: abre `index.html` en el navegador (o publícalo con GitHub Pages). La partida se guarda en el navegador (`localStorage`).
+
+1. Elige un mazo inicial: Fuego (Charmander), Agua (Squirtle) o Planta (Bulbasaur). Empiezas con 300 🪙.
+2. **Jugar**: duelos contra la IA en Fácil, Normal o Difícil.
+3. **Sobres**: gasta puntos en sobres de Kanto, Johto o Premium.
+4. **Colección / Mazo**: revisa tus cartas y construye tu mazo (mín. 40 cartas, máx. 3 copias; energías ilimitadas).
+5. **Misiones**: 3 misiones diarias (puedes cambiar 1 al día) y logros permanentes.
+
+### Puntos
+
+| Origen | Puntos |
+|---|---|
+| Victoria Fácil / Normal / Difícil | 60 / 100 / 160 |
+| Derrota | 15–25 |
+| Misiones diarias | 30–120 |
+| Logros | 100–1000 |
+| Reciclar duplicados (más de 3 copias) | 2–150 por carta según rareza |
+
+### Reglas
+
+- 20 PV, 7 cartas iniciales, 1 robo por turno (no en el primer turno del juego).
+- **Energía**: 1 por turno; se gira automáticamente para pagar. Los símbolos de tipo exigen ese tipo y el número se paga con cualquiera.
+- **Pokémon** (Ataque/Defensa): no atacan el turno que entran salvo con *Prisa*. Mueren si su daño ≥ Defensa. El daño se cura al final de cada turno.
+- **Evoluciones** (Fase 1/2): se juegan sobre su preevolución, curan el daño y pueden atacar si la preevolución ya podía.
+- **Movimientos (MT)** y **Entrenadores**: efectos de un solo uso.
+- **Pokémon EX**: si es derrotado, su entrenador pierde 3 PV.
+- **Combate**: tú eliges atacantes y el defensor asigna bloqueadores (uno por atacante).
+- **Debilidad**: en combate se inflige doble daño al tipo débil (Fuego → Planta, Agua → Fuego/Lucha, etc.).
+- **Habilidades**: Volar, Alcance, Prisa, Primer golpe, Arrollar, Veneno, Drenaje y Vigilancia.
+
+### Rarezas y sobres
+
+● Común · ◆ Poco común · ★ Rara · ★ Rara Holo · ★★ Ultra Rara (EX y legendarios) · ✦ Rara Secreta (Mew, Mewtwo, Lugia, Ho-Oh, variocolores…)
+
+| Sobre | Coste | Contenido |
+|---|---|---|
+| Kanto / Johto | 100 | 6 C, 3 U y 1 carta: R 70 %, RH 21 %, UR 7 %, SR 2 % |
+| Premium | 300 | 4 C, 3 U, 2 R y 1 carta: RH 65 %, UR 28 %, SR 7 % |
+
+## Estructura
+
+```
+index.html
+css/styles.css
+js/cards.js          datos: tipos, rarezas, 198 cartas, mazos iniciales, sobres
+js/state.js          guardado, puntos, colección, mazo, misiones y logros
+js/engine.js         reglas: turnos, energía, efectos, combate
+js/ai.js             IA del rival y generación de mazos rivales
+js/ui-*.js, main.js  interfaz
+```
+
+Para añadir cartas, usa `poke(...)`, `move(...)` o `trainer(...)` en `js/cards.js`. El texto de la carta se genera solo a partir de sus efectos.
