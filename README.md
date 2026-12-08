@@ -58,7 +58,16 @@ js/pokedex.js        descripción breve de cada Pokémon
 js/state.js          guardado, puntos, colección, mazo, misiones y logros
 js/engine.js         reglas: turnos, energía, efectos, combate
 js/ai.js             IA del rival y generación de mazos rivales
+js/icons.js          iconos SVG de la interfaz y símbolos de tipo
 js/ui-*.js, main.js  interfaz
 ```
+
+## Interfaz y accesibilidad
+
+- Estilos organizados con variables de diseño (colores, superficies, radios, sombras y movimiento) al principio de `css/styles.css`.
+- Iconos y símbolos de tipo en SVG (sin emojis en la interfaz), tipografía Rubik con alternativa del sistema si no hay conexión.
+- Funciona con teclado: `Tab` recorre cartas y botones, `Enter` las juega, y en la partida `Espacio` ejecuta la acción principal, `Esc` cancela y `?` abre la ayuda. Los diálogos se cierran con `Esc` y mantienen el foco dentro.
+- Respeta la preferencia del sistema de reducir el movimiento.
+- En móvil, la navegación pasa a una barra de pestañas inferior.
 
 Para añadir cartas, usa `poke(...)`, `move(...)` o `trainer(...)` en `js/cards.js`. El texto de la carta se genera solo a partir de sus efectos; para la imagen, añade su número de Pokédex en `DEX`.

@@ -2,30 +2,40 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Juego de cartas estratégico con Pokémon: construye tu mazo, abre sobres y gana duelos.">
   <title>Duelo de Entrenadores · Juego de cartas Pokémon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#view">Saltar al contenido</a>
   <header id="topbar">
-    <div class="logo" onclick="App.show('inicio')">⚡ <span>Duelo de Entrenadores</span></div>
-    <nav id="nav" class="hidden">
-      <button data-view="inicio">🏠 Inicio</button>
-      <button data-view="jugar">⚔️ Jugar</button>
-      <button data-view="sobres">🎁 Sobres</button>
-      <button data-view="coleccion">📚 Colección</button>
-      <button data-view="mazo">🃏 Mazo</button>
-      <button data-view="misiones">📜 Misiones <span id="mission-badge" class="badge"></span></button>
+    <button class="logo" type="button" onclick="App.show('inicio')" aria-label="Duelo de Entrenadores, ir al inicio">
+      <svg class="logo-mark" aria-hidden="true"><use href="#i-logo"/></svg>
+      <span class="logo-text">Duelo de <b>Entrenadores</b></span>
+    </button>
+    <nav id="nav" class="hidden" aria-label="Secciones">
+      <button type="button" data-view="inicio"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></button>
+      <button type="button" data-view="jugar"><svg class="ic" aria-hidden="true"><use href="#i-swords"/></svg><span>Jugar</span></button>
+      <button type="button" data-view="sobres"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg><span>Sobres</span></button>
+      <button type="button" data-view="coleccion"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span>Colección</span></button>
+      <button type="button" data-view="mazo"><svg class="ic" aria-hidden="true"><use href="#i-deck"/></svg><span>Mazo</span></button>
+      <button type="button" data-view="misiones"><svg class="ic" aria-hidden="true"><use href="#i-missions"/></svg><span>Misiones</span><span id="mission-badge" class="badge" aria-label="misiones por cobrar"></span></button>
     </nav>
     <div id="points"></div>
   </header>
-  <main id="view"></main>
+  <main id="view" tabindex="-1"></main>
 
   <script src="js/cards.js"></script>
   <script src="js/pokedex.js"></script>
   <script src="js/state.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/ai.js"></script>
+  <script src="js/icons.js"></script>
   <script src="js/ui-common.js"></script>
   <script src="js/ui-game.js"></script>
   <script src="js/ui-packs.js"></script>

@@ -36,35 +36,37 @@ function generatePack(packId) {
 
 function packOdds(P) {
   const last = P.slots[P.slots.length - 1][0];
-  return Object.entries(last).map(([r, w]) => `${RARITIES[r].name}: ${w}%`).join(' · ');
+  return '<span class="odds-label">Última carta</span>' + Object.entries(last).map(([r, w]) => `<span class="odd rar-${r}" title="${RARITIES[r].name}: ${w}%"><b>${RARITIES[r].symbol}</b> ${w}%</span>`).join('');
 }
 
 function renderPacks(root) {
   const pts = State.data.points;
   root.innerHTML = `
-    <section class="panel">
-      <h2>🎁 Sobres</h2>
-      <p>Gasta tus puntos en sobres para ampliar tu colección. Consigue puntos <b>ganando duelos</b> y <b>completando misiones</b>.</p>
+    ${pageHead('gift', 'Sobres', 'Gasta tus puntos en sobres para ampliar tu colección. Consigue puntos ganando duelos y completando misiones.', pointsHTML(pts))}
       <div class="pack-grid">
         ${Object.entries(PACKS).map(([id, P]) => `
-          <div class="pack-item">
-            <div class="pack" style="--c1:${P.colors[0]};--c2:${P.colors[1]}">
+          <article class="pack-item ${pts < P.cost ? 'cant' : ''}">
+            <div class="pack" style="--c1:${P.colors[0]};--c2:${P.colors[1]}" ${pts >= P.cost ? `data-open="${id}" role="button" tabindex="0" aria-label="Abrir ${P.name}"` : ''}>
               <div class="pack-shine"></div>
               <div class="pack-top">DUELO DE ENTRENADORES</div>
               <div class="pack-art">${packArt(P)}</div>
               <div class="pack-name">${P.name}</div>
               <div class="pack-count">10 cartas</div>
             </div>
+            <h3 class="pack-title">${P.name}</h3>
             <p class="small">${P.desc}</p>
-            <p class="small muted">Última carta: ${packOdds(P)}</p>
-            <button class="btn primary" data-open="${id}" ${pts < P.cost ? 'disabled' : ''}>Abrir · ${P.cost} 🪙</button>
-          </div>`).join('')}
+            <div class="odds" aria-label="Probabilidades de la última carta">${packOdds(P)}</div>
+            <button class="btn primary block" data-open="${id}" ${pts < P.cost ? 'disabled' : ''}>Abrir por ${pointsHTML(P.cost)}</button>
+            ${pts < P.cost ? `<p class="small muted center">Te faltan ${P.cost - pts} puntos</p>` : ''}
+          </article>`).join('')}
       </div>
-      <h3>Rarezas</h3>
-      <div class="rarity-legend">
-        ${RARITY_ORDER.map(r => `<span class="rar-chip rar-${r}"><b>${RARITIES[r].symbol}</b> ${RARITIES[r].name}</span>`).join('')}
-      </div>
-    </section>`;
+      <section class="panel">
+        <h3>Rarezas</h3>
+        <p class="small muted">De más común a más difícil de conseguir. Las raras holo, ultra raras y secretas tienen acabados especiales.</p>
+        <div class="rarity-legend">
+          ${RARITY_ORDER.map(r => `<span class="rar-chip rar-${r}"><b>${RARITIES[r].symbol}</b> ${RARITIES[r].name}</span>`).join('')}
+        </div>
+      </section>`;
   $$('[data-open]', root).forEach(b => b.onclick = () => openPack(b.dataset.open));
 }
 
@@ -78,17 +80,18 @@ function openPack(packId) {
 
   const m = showModal(`
     <div class="opening">
-      <div class="pack big shaking" style="--c1:${P.colors[0]};--c2:${P.colors[1]}">
+      <h2 class="sr-only">Abriendo ${P.name}</h2>
+      <div class="pack big shaking" style="--c1:${P.colors[0]};--c2:${P.colors[1]}" role="button" tabindex="0" aria-label="Abrir el sobre">
         <div class="pack-shine"></div>
         <div class="pack-top">DUELO DE ENTRENADORES</div>
         <div class="pack-art">${packArt(P)}</div>
         <div class="pack-name">${P.name}</div>
-        <div class="pack-count">Haz clic para abrir</div>
+        <div class="pack-count">Toca para abrir</div>
       </div>
       <div class="reveal-row hidden"></div>
       <div class="row-btns hidden" id="reveal-btns">
-        <button class="btn" data-all>Revelar todas</button>
-        <button class="btn primary" data-done>Continuar</button>
+        <button class="btn ghost" data-all>${icon('sparkles')} Revelar todas</button>
+        <button class="btn primary" data-done>Continuar ${icon('arrowRight')}</button>
       </div>
     </div>`, { dismissable: false, cls: 'wide' });
 
@@ -100,11 +103,12 @@ function openPack(packId) {
     if (el.classList.contains('flipped')) return;
     el.classList.add('flipped');
     el.classList.remove('no-preview');
+    el.setAttribute('aria-label', CARDS[el.dataset.cid].name);
     const rar = CARDS[el.dataset.cid].rarity;
     if (['RH', 'UR', 'SR'].includes(rar)) {
       el.classList.add('burst-' + rar);
-      if (rar === 'SR') toast('✦ ¡Una Rara Secreta! ✦', 'gold');
-      else if (rar === 'UR') toast('★★ ¡Ultra Rara!', 'gold');
+      if (rar === 'SR') toast(`¡Rara Secreta! ${CARDS[el.dataset.cid].name}`, 'gold');
+      else if (rar === 'UR') toast(`¡Ultra Rara! ${CARDS[el.dataset.cid].name}`, 'gold');
     }
   };
 
@@ -113,7 +117,7 @@ function openPack(packId) {
     setTimeout(() => {
       packEl.remove();
       row.innerHTML = ids.map((id, i) => `
-        <div class="flip-card no-preview" data-cid="${id}" style="animation-delay:${i * 60}ms">
+        <div class="flip-card no-preview" data-cid="${id}" style="animation-delay:${i * 60}ms" role="button" tabindex="0" aria-label="Revelar carta ${i + 1}">
           <div class="flip-inner">
             <div class="flip-back">${renderCard(null, { hidden: true, size: 'md' })}</div>
             <div class="flip-front">${renderCard(id, { size: 'md' })}${isNew[i] ? '<span class="new-badge">¡NUEVA!</span>' : ''}</div>
@@ -122,6 +126,7 @@ function openPack(packId) {
       row.classList.remove('hidden');
       btns.classList.remove('hidden');
       $$('.flip-card', row).forEach(el => el.onclick = () => flip(el));
+      $('[data-all]', m).focus();
     }, 550);
   };
   $('[data-all]', m).onclick = async () => {
