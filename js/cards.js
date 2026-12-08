@@ -116,6 +116,38 @@ const TAPALL = () => ({ do: 'tapEnemies' });
 const BUFALL = (atk, def) => ({ do: 'buffAll', atk, def });
 const CNTALL = (atk, def) => ({ do: 'countersAll', atk, def });
 
+/* ===================== Imágenes ===================== */
+// Número de Pokédex de cada carta Pokémon (ilustración oficial vía PokeAPI)
+const DEX = {
+  charmander: 4, charmeleon: 5, charizard: 6, vulpix: 37, ninetales: 38, growlithe: 58, arcanine: 59, ponyta: 77, rapidash: 78,
+  magmar: 126, moltres: 146, charizardEx: 6, squirtle: 7, wartortle: 8, blastoise: 9, psyduck: 54, golduck: 55, magikarp: 129,
+  gyarados: 130, staryu: 120, starmie: 121, lapras: 131, vaporeon: 134, articuno: 144, blastoiseEx: 9, gyaradosRojo: 130,
+  bulbasaur: 1, ivysaur: 2, venusaur: 3, oddish: 43, gloom: 44, vileplume: 45, caterpie: 10, metapod: 11, butterfree: 12,
+  scyther: 123, exeggcute: 102, exeggutor: 103, tangela: 114, venusaurEx: 3, pikachu: 25, raichu: 26, magnemite: 81, magneton: 82,
+  voltorb: 100, electrode: 101, electabuzz: 125, jolteon: 135, zapdos: 145, abra: 63, kadabra: 64, alakazam: 65, gastly: 92,
+  haunter: 93, gengar: 94, slowpoke: 79, slowbro: 80, jynx: 124, mrmime: 122, mewtwo: 150, mew: 151, machop: 66, machoke: 67,
+  machamp: 68, geodude: 74, graveler: 75, golem: 76, onix: 95, hitmonlee: 106, hitmonchan: 107, cubone: 104, marowak: 105,
+  zubat: 41, golbat: 42, grimer: 88, muk: 89, ekans: 23, arbok: 24, pidgey: 16, pidgeotto: 17, pidgeot: 18, rattata: 19,
+  raticate: 20, meowth: 52, persian: 53, eevee: 133, flareon: 136, farfetchd: 83, tauros: 128, chansey: 113, kangaskhan: 115,
+  snorlax: 143, dratini: 147, dragonair: 148, dragonite: 149,
+  cyndaquil: 155, quilava: 156, typhlosion: 157, slugma: 218, magcargo: 219, entei: 244, hoOh: 250, totodile: 158, croconaw: 159,
+  feraligatr: 160, marill: 183, azumarill: 184, suicune: 245, lugia: 249, chikorita: 152, bayleef: 153, meganium: 154,
+  hoppip: 187, skiploom: 188, jumpluff: 189, heracross: 214, scizor: 212, celebi: 251, mareep: 179, flaaffy: 180, ampharos: 181,
+  elekid: 239, pichu: 172, raikou: 243, pikachuBrillante: 25, natu: 177, xatu: 178, espeon: 196, wobbuffet: 202, misdreavus: 200,
+  girafarig: 203, tyrogue: 236, hitmontop: 237, phanpy: 231, donphan: 232, sudowoodo: 185, houndour: 228, houndoom: 229,
+  murkrow: 198, sneasel: 215, umbreon: 197, larvitar: 246, pupitar: 247, tyranitar: 248, tyranitarEx: 248, sentret: 161,
+  furret: 162, hoothoot: 163, noctowl: 164, togepi: 175, togetic: 176, miltank: 241,
+};
+// Objetos del juego para las cartas de Entrenador
+const ITEM_SPRITES = {
+  pocion: 'potion', superpocion: 'super-potion', pokeball: 'poke-ball', ultraball: 'ultra-ball',
+  revivir: 'revive', carameloRaro: 'rare-candy', superball: 'great-ball', bayas: 'oran-berry',
+};
+const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/';
+function artworkUrl(dex, shiny) {
+  return `${SPRITE_BASE}pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${dex}.png`;
+}
+
 /* ===================== SET KANTO ===================== */
 // Fuego
 poke('charmander', 'Charmander', 'kanto', 'C', 'fuego', '1F', 2, 1, '🦎');
@@ -438,21 +470,22 @@ const STARTERS = {
 /* ===================== Sobres ===================== */
 const PACKS = {
   kanto: {
-    name: 'Sobre Kanto', cost: 100, set: 'kanto', art: '🐉', colors: ['#e8553e', '#f2c230'],
+    name: 'Sobre Kanto', cost: 100, set: 'kanto', art: '🐉', img: artworkUrl(6), colors: ['#e8553e', '#f2c230'],
     desc: '10 cartas del set Kanto: 6 comunes, 3 poco comunes y 1 rara o superior.',
     slots: [['C', 6], ['U', 3], [{ R: 70, RH: 21, UR: 7, SR: 2 }, 1]],
   },
   johto: {
-    name: 'Sobre Johto', cost: 100, set: 'johto', art: '🦚', colors: ['#3d8fe0', '#a55fc9'],
+    name: 'Sobre Johto', cost: 100, set: 'johto', art: '🦚', img: artworkUrl(250), colors: ['#3d8fe0', '#a55fc9'],
     desc: '10 cartas del set Johto: 6 comunes, 3 poco comunes y 1 rara o superior.',
     slots: [['C', 6], ['U', 3], [{ R: 70, RH: 21, UR: 7, SR: 2 }, 1]],
   },
   premium: {
-    name: 'Sobre Premium', cost: 300, set: null, art: '🌟', colors: ['#d4af37', '#7b2ff7'],
+    name: 'Sobre Premium', cost: 300, set: null, art: '🌟', img: artworkUrl(151), colors: ['#d4af37', '#7b2ff7'],
     desc: '10 cartas de cualquier set: 2 raras garantizadas y 1 Rara Holo o superior.',
     slots: [['C', 4], ['U', 3], ['R', 2], [{ RH: 65, UR: 28, SR: 7 }, 1]],
   },
 };
+
 
 /* ===================== Post-proceso ===================== */
 (function finalizeCards() {
@@ -467,6 +500,8 @@ const PACKS = {
   for (const c of CARD_LIST) {
     if (c.kind === 'pokemon') c.stage = stageOf(c);
     c.text = describeCard(c);
+    if (c.kind === 'pokemon' && DEX[c.id]) c.img = artworkUrl(DEX[c.id], c.shiny);
+    else if (ITEM_SPRITES[c.id]) { c.img = SPRITE_BASE + 'items/' + ITEM_SPRITES[c.id] + '.png'; c.imgItem = true; }
   }
   for (const c of CARD_LIST) {
     if (c.kind !== 'energia') c.setTotal = counters[c.set];

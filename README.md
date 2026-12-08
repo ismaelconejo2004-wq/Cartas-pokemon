@@ -2,7 +2,9 @@
 
 Juego de cartas para navegador inspirado en la mecánica de *Magic: The Gathering*, ambientado en el universo Pokémon y con las rarezas del JCC original de Pokémon.
 
-Es un proyecto de fans sin ánimo de lucro, sin relación con Nintendo, Game Freak, The Pokémon Company ni Wizards of the Coast. Las ilustraciones son emojis: no se usan imágenes oficiales.
+Proyecto de fans para uso personal, sin relación con Nintendo, Game Freak, The Pokémon Company ni Wizards of the Coast.
+
+Las ilustraciones son el *official artwork* de cada Pokémon y los sprites de objetos, cargados desde el repositorio [PokeAPI/sprites](https://github.com/PokeAPI/sprites), así que hace falta conexión a internet. Si una imagen no carga, la carta muestra un emoji. Las cartas que aún no tienes aparecen como silueta en la Colección.
 
 ## Cómo jugar
 
@@ -50,11 +52,11 @@ No necesita instalación: abre `index.html` en el navegador (o publícalo con Gi
 ```
 index.html
 css/styles.css
-js/cards.js          datos: tipos, rarezas, 198 cartas, mazos iniciales, sobres
+js/cards.js          datos: tipos, rarezas, 198 cartas, nº de Pokédex, mazos iniciales, sobres
 js/state.js          guardado, puntos, colección, mazo, misiones y logros
 js/engine.js         reglas: turnos, energía, efectos, combate
 js/ai.js             IA del rival y generación de mazos rivales
 js/ui-*.js, main.js  interfaz
 ```
 
-Para añadir cartas, usa `poke(...)`, `move(...)` o `trainer(...)` en `js/cards.js`. El texto de la carta se genera solo a partir de sus efectos.
+Para añadir cartas, usa `poke(...)`, `move(...)` o `trainer(...)` en `js/cards.js`. El texto de la carta se genera solo a partir de sus efectos; para la imagen, añade su número de Pokédex en `DEX`.

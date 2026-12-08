@@ -51,7 +51,7 @@ function renderPacks(root) {
             <div class="pack" style="--c1:${P.colors[0]};--c2:${P.colors[1]}">
               <div class="pack-shine"></div>
               <div class="pack-top">DUELO DE ENTRENADORES</div>
-              <div class="pack-art">${P.art}</div>
+              <div class="pack-art">${packArt(P)}</div>
               <div class="pack-name">${P.name}</div>
               <div class="pack-count">10 cartas</div>
             </div>
@@ -81,7 +81,7 @@ function openPack(packId) {
       <div class="pack big shaking" style="--c1:${P.colors[0]};--c2:${P.colors[1]}">
         <div class="pack-shine"></div>
         <div class="pack-top">DUELO DE ENTRENADORES</div>
-        <div class="pack-art">${P.art}</div>
+        <div class="pack-art">${packArt(P)}</div>
         <div class="pack-name">${P.name}</div>
         <div class="pack-count">Haz clic para abrir</div>
       </div>

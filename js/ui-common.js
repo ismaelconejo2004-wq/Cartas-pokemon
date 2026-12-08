@@ -60,12 +60,15 @@ function renderCard(id, opts = {}) {
 
   const exBadge = c.ex ? '<span class="ex-badge">EX</span>' : '';
   const shinyBadge = c.shiny ? '<span class="shiny-badge">✨</span>' : '';
-  const art = opts.locked ? '❔' : c.art;
+  const emoji = opts.locked && !c.img ? '❔' : c.art;
+  const art = c.img
+    ? `<img class="art-img ${c.imgItem ? 'item' : ''}" src="${c.img}" alt="${c.name}" loading="lazy" draggable="false" onerror="this.parentNode.classList.add('img-failed')"><span class="art-emoji fallback">${emoji}</span>`
+    : `<span class="art-emoji">${emoji}</span>`;
 
   return `<div class="${cls.join(' ')}" data-id="${c.id}" ${opts.attrs || ''} style="--tc:${t.color}">
     <div class="card-frame">
       <div class="card-head"><span class="card-name">${c.name}</span><span class="card-cost">${costPips(c)}</span></div>
-      <div class="card-art"><span class="art-emoji">${art}</span><span class="art-type">${t.icon}</span>${exBadge}${shinyBadge}<div class="holo"></div></div>
+      <div class="card-art">${art}<span class="art-type">${t.icon}</span>${exBadge}${shinyBadge}<div class="holo"></div></div>
       <div class="card-typeline">${typeLine}</div>
       <div class="card-text">${kwLine(c, false)}${c.text ? `<div class="ability">${c.text}</div>` : ''}${evoNote}</div>
       ${kwLine(c, true)}
@@ -163,4 +166,10 @@ function sortCards(list) {
     (a.kind === 'pokemon' ? 0 : 1) - (b.kind === 'pokemon' ? 0 : 1) ||
     costTotal(a.cost) - costTotal(b.cost) ||
     a.name.localeCompare(b.name));
+}
+
+function packArt(P) {
+  return P.img
+    ? `<img class="pack-img" src="${P.img}" alt="" onerror="this.replaceWith(document.createTextNode('${P.art}'))">`
+    : P.art;
 }

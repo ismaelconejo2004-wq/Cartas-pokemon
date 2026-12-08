@@ -132,6 +132,18 @@ select, input[type=search] {
   overflow: hidden;
 }
 .art-emoji { font-size: 5.6em; line-height: 1; filter: drop-shadow(0 .06em .08em #0008); position: relative; z-index: 1; }
+.art-img {
+  position: relative; z-index: 1; height: 96%; width: 96%; object-fit: contain;
+  filter: drop-shadow(0 .15em .2em #0009);
+}
+.art-img.item { width: 55%; height: 55%; image-rendering: pixelated; }
+.card-art .fallback { display: none; }
+.card-art.img-failed .art-img { display: none; }
+.card-art.img-failed .fallback { display: inline; }
+.size-sm .art-img { height: 100%; width: 100%; }
+.card.locked .art-img { filter: brightness(0) drop-shadow(0 0 .2em #fff8); }
+.pack-img { width: 140px; height: 140px; object-fit: contain; }
+.pack.big .pack-img { width: 200px; height: 200px; }
 .art-type { position: absolute; top: .2em; left: .3em; font-size: 1.2em; z-index: 2; }
 .ex-badge {
   position: absolute; right: .3em; bottom: .2em; z-index: 2;
@@ -186,7 +198,7 @@ select, input[type=search] {
 .kind-energia .card-cost { display: none; }
 
 /* Carta bloqueada (no la tienes) */
-.card.locked { filter: grayscale(1) brightness(.45); }
+.card.locked { filter: grayscale(1) brightness(.6); }
 .card.locked .card-text, .card.locked .card-foot .stats { visibility: hidden; }
 
 /* Dorso */
@@ -439,7 +451,7 @@ select, input[type=search] {
 }
 .pack-top { font-size: 11px; font-weight: 900; letter-spacing: 1px; }
 .pack-art { font-size: 80px; filter: drop-shadow(0 4px 8px #0008); }
-.pack-name { font-size: 22px; font-weight: 900; }
+.pack-name { font-size: 20px; font-weight: 900; white-space: nowrap; }
 .pack-count { font-size: 12px; opacity: .9; }
 .pack.big { width: 240px; height: 370px; cursor: pointer; margin: 20px auto; }
 .pack.big .pack-art { font-size: 110px; }
