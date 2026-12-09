@@ -145,11 +145,6 @@ const DEX = {
   clefairy: 35, clefable: 36, jigglypuff: 39, wigglytuff: 40, koffing: 109, weezing: 110, porygon: 137,
   bellossom: 182, sunkern: 191, shuckle: 213, slowking: 199, blissey: 242,
 };
-// Objetos del juego para las cartas de Entrenador
-const ITEM_SPRITES = {
-  pocion: 'potion', superpocion: 'super-potion', pokeball: 'poke-ball', ultraball: 'ultra-ball',
-  revivir: 'revive', carameloRaro: 'rare-candy', superball: 'great-ball', bayas: 'oran-berry',
-};
 const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/';
 function artworkUrl(dex, shiny) {
   return `${SPRITE_BASE}pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${dex}.png`;
@@ -532,7 +527,6 @@ const PACKS = {
     if (c.kind === 'pokemon') c.stage = stageOf(c);
     c.text = describeCard(c);
     if (c.kind === 'pokemon' && DEX[c.id]) c.img = artworkUrl(DEX[c.id], c.shiny);
-    else if (ITEM_SPRITES[c.id]) { c.img = SPRITE_BASE + 'items/' + ITEM_SPRITES[c.id] + '.png'; c.imgItem = true; }
   }
   for (const c of CARD_LIST) {
     if (c.kind !== 'energia') c.setTotal = counters[c.set];

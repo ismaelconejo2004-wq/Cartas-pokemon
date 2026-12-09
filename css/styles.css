@@ -1486,3 +1486,201 @@ body.is-fullscreen { background-attachment: fixed; }
   .logo-text b { display: block; }
   #points .pts { padding: 5px 10px 5px 7px; font-size: 14px; }
 }
+
+/* =========================================================
+   CARTAS v4: diseño inspirado en las cartas reales del JCC
+   ========================================================= */
+/* Borde exterior: amarillo clásico; plateado (EX/UR), dorado (SR) */
+.card.tcg {
+  padding: .5em; border-radius: .85em;
+  background: linear-gradient(145deg, #fff2a6 0%, #f4cf3c 18%, #e7b81f 50%, #f6d64c 82%, #fff0a0 100%);
+  box-shadow: 0 .3em .9em #000a, inset 0 0 0 .1em #b88a0a, inset 0 0 0 .22em #fff3;
+  color: #1b1b1b;
+}
+.card.tcg .card-frame {
+  --tex: none;
+  height: 100%; padding: .35em .45em .3em; border-radius: .45em; gap: .22em;
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
+  background:
+    var(--tex),
+    radial-gradient(120% 60% at 50% 0%, #ffffff8c, transparent 60%),
+    linear-gradient(172deg, color-mix(in srgb, var(--tc) 30%, #fff) 0%, color-mix(in srgb, var(--tc) 75%, #fff) 40%, var(--tc) 75%, color-mix(in srgb, var(--tc) 75%, #000) 100%);
+  box-shadow: inset 0 0 0 .08em #0004;
+}
+/* Texturas por tipo, como los fondos de las cartas reales */
+.card.tcg.type-fuego .card-frame { --tex: repeating-radial-gradient(circle at 50% 115%, #fff1 0 .35em, transparent .35em 1.1em); }
+.card.tcg.type-agua .card-frame { --tex: repeating-radial-gradient(ellipse 140% 60% at 50% 0%, #fff1 0 .25em, transparent .25em .9em); }
+.card.tcg.type-planta .card-frame { --tex: repeating-linear-gradient(35deg, #fff1 0 .3em, transparent .3em 1.1em), repeating-linear-gradient(-35deg, #0000000d 0 .3em, transparent .3em 1.1em); }
+.card.tcg.type-electrico .card-frame { --tex: repeating-linear-gradient(120deg, #fff2 0 .2em, transparent .2em .7em, #fff1 .7em .9em, transparent .9em 1.6em); }
+.card.tcg.type-psiquico .card-frame { --tex: repeating-radial-gradient(circle at 50% 40%, #fff1 0 .2em, transparent .2em 1em); }
+.card.tcg.type-lucha .card-frame { --tex: repeating-conic-gradient(from 10deg at 30% 60%, #0000000f 0 8deg, transparent 8deg 22deg); }
+.card.tcg.type-oscuro .card-frame { --tex: radial-gradient(circle at 20% 30%, #fff5 0 .08em, transparent .1em), radial-gradient(circle at 70% 20%, #fff4 0 .06em, transparent .08em), radial-gradient(circle at 85% 70%, #fff3 0 .07em, transparent .09em); }
+.card.tcg.type-incoloro .card-frame { --tex: radial-gradient(circle, #ffffff26 .12em, transparent .14em) 0 0 / 1.2em 1.2em; }
+.card.tcg.type-oscuro .card-name, .card.tcg.type-oscuro .tcg-info { color: #fff; text-shadow: 0 .06em .1em #000; }
+
+/* Cabecera: fase, nombre, PS, tipo */
+.tcg-head { display: flex; align-items: center; gap: .3em; min-height: 1.75em; }
+.tcg-stage {
+  display: inline-flex; align-items: center; gap: .25em; flex-shrink: 0;
+  font-size: .55em; font-weight: 900; letter-spacing: .04em; font-style: italic;
+  padding: .15em .55em .15em .4em; border-radius: .2em .9em .9em .2em; color: #222;
+  background: linear-gradient(180deg, #ffffff, #c9cfd6 55%, #9aa3ad); box-shadow: 0 .06em .12em #0006, inset 0 0 0 .1em #fff8;
+}
+.tcg-prevo { width: 2.6em; height: 2.6em; margin: -.6em 0 -.6em -.2em; border-radius: 50%; object-fit: contain; background: radial-gradient(circle, #fff, #cfd6dc); border: .14em solid #9aa3ad; }
+.card.tcg .card-name { font-weight: 900; font-size: 1.12em; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.tcg-ex {
+  font-weight: 900; font-style: italic; font-size: 1.2em; line-height: 1; margin-left: -.2em; flex-shrink: 0;
+  background: linear-gradient(180deg, #fff 0%, #e6e6e6 45%, #8a8a8a 55%, #f5f5f5 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: .05em #222; filter: drop-shadow(0 .05em 0 #0008);
+}
+.tcg-hp { display: inline-flex; align-items: baseline; gap: .08em; color: #c62828; flex-shrink: 0; font-weight: 900; }
+.tcg-hp small { font-size: .55em; letter-spacing: .03em; }
+.tcg-hp b { font-size: 1.45em; line-height: 1; }
+.tcg-hp i { font-style: normal; font-size: .75em; opacity: .75; }
+.tcg-hp.up b { color: #1b8a30; }
+.tcg-hp.hurt b { color: #e65100; }
+.card.tcg .tcg-type { width: 1.45em; height: 1.45em; flex-shrink: 0; box-shadow: 0 .06em .12em #0007, inset 0 0 0 .08em #fff9; }
+.card.tcg .tcg-pip { width: 1.15em; height: 1.15em; vertical-align: -.25em; box-shadow: 0 .04em .08em #0006; }
+
+/* Ventana de la ilustración con marco metálico y escenario del tipo */
+.card.tcg .card-art {
+  position: relative; height: 9.4em; flex-shrink: 0; overflow: hidden; border-radius: .12em;
+  border: .22em solid transparent;
+  background:
+    radial-gradient(ellipse 70% 22% at 50% 98%, color-mix(in srgb, var(--tc) 55%, #000) 0 60%, transparent 62%) padding-box,
+    radial-gradient(circle at 50% 38%, #fff 0%, color-mix(in srgb, var(--tc) 30%, #fff) 30%, color-mix(in srgb, var(--tc) 75%, #fff) 60%, color-mix(in srgb, var(--tc) 85%, #000) 100%) padding-box,
+    linear-gradient(135deg, #fff7c2, #c9a227 30%, #fff2a8 50%, #a8821a 75%, #f3dc7a) border-box;
+  box-shadow: 0 .1em .25em #0006;
+  display: flex; align-items: center; justify-content: center;
+}
+.card.tcg .art-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 .18em .18em #0007); }
+.card.tcg .card-art .tcg-cost { position: absolute; right: .2em; top: .2em; z-index: 3; display: flex; padding: .1em .15em; border-radius: 1em; background: #0007; }
+.card.tcg .pip { width: 1.25em; height: 1.25em; font-size: .85em; }
+.card.tcg .shiny-badge { position: absolute; left: .25em; top: .15em; z-index: 3; font-size: 1.2em; }
+.tcg-info {
+  margin: -.05em .4em 0; padding: .05em .4em; text-align: center; font-size: .5em; font-style: italic; font-weight: 700;
+  background: linear-gradient(90deg, transparent, #fff9 15%, #fff9 85%, transparent); border-radius: .3em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Cuerpo: habilidades y ataque */
+.tcg-text { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: .2em; overflow: hidden; padding: .1em .15em; }
+.tcg-ability { font-size: .62em; line-height: 1.25; }
+.tcg-ability b { margin-right: .3em; }
+.tcg-abil-tag {
+  display: inline-block; margin-right: .35em; padding: 0 .45em; border-radius: .2em; font-weight: 900; font-style: italic; font-size: .9em; letter-spacing: .02em;
+  color: #fff; background: linear-gradient(180deg, #ef5350, #b71c1c); box-shadow: 0 .05em .1em #0006;
+}
+.tcg-ability.passive .tcg-abil-tag { background: linear-gradient(180deg, #9575cd, #4527a0); }
+.tcg-ability.enter .tcg-abil-tag { background: linear-gradient(180deg, #546e7a, #263238); }
+.tcg-abil-desc { display: none; }
+.tcg-abil-desc.show, .size-lg .tcg-abil-desc { display: inline; }
+.tcg-attack { display: flex; align-items: center; gap: .35em; padding: .15em .1em; border-top: .06em solid #0003; }
+.tcg-attack b { font-size: 1em; font-weight: 900; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcg-dmg { font-size: 1.6em; font-weight: 900; line-height: 1; min-width: 1em; text-align: right; }
+.tcg-dmg.up { color: #1b8a30; }
+.tcg-dmg.down { color: #c62828; }
+.tcg-attack.support b { flex: 0 0 auto; }
+.tcg-atk-note { font-size: .6em; line-height: 1.2; }
+.tcg-rule { font-size: .55em; line-height: 1.25; font-weight: 600; padding: .25em .4em; border-radius: .25em; background: #ffffffa6; }
+.tcg-rule.ex { background: linear-gradient(90deg, #4a148cdd, #311b92dd); color: #fff; }
+
+/* Debilidad · resistencia · retirada */
+.tcg-wrr { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: .2em; padding: .15em .2em; border-top: .06em solid #0003; border-bottom: .06em solid #0003; }
+.tcg-wrr span { display: flex; align-items: center; gap: .15em; font-size: .9em; }
+.tcg-wrr small { font-size: .45em; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; margin-right: .1em; }
+.tcg-wrr b { font-size: .6em; font-weight: 900; }
+.tcg-flavor { display: none; font-size: .5em; font-style: italic; line-height: 1.25; padding: .2em .4em; border: .1em solid #0002; border-radius: .2em; background: #ffffff8c; }
+.size-lg .tcg-flavor { display: block; }
+.card.tcg .card-foot { display: flex; justify-content: space-between; align-items: center; min-height: 1.1em; font-size: .55em; font-weight: 700; color: #222; text-shadow: none; }
+.card.tcg .rar-sym { font-size: 1.3em; }
+.card.tcg .stat-bar, .card.tcg .hp-bar { display: none; }
+
+/* Entrenador, MT y Energía */
+.tcg-band { display: flex; align-items: baseline; justify-content: space-between; gap: .4em; padding: .12em .5em; border-radius: .2em; color: #fff; font-weight: 900; letter-spacing: .08em; font-size: .62em; text-shadow: 0 .06em .1em #0008; }
+.tcg-band small { font-size: .85em; letter-spacing: .04em; opacity: .95; }
+.tcg-band.trainer { background: linear-gradient(90deg, #e65100, #ff9800); }
+.tcg-band.tm { background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 75%, #000), var(--tc)); }
+.tcg-band.energy { background: linear-gradient(90deg, #455a64, #90a4ae); justify-content: center; }
+.tcg-name-row { display: flex; align-items: center; gap: .3em; }
+.tcg-name-row .card-name { font-size: 1.2em; }
+.tcg-name-row .tcg-cost { display: flex; flex-shrink: 0; }
+.card.tcg.kind-entrenador .card-frame { background: radial-gradient(120% 50% at 50% 0%, #fff, transparent 70%), repeating-linear-gradient(135deg, #ffffff10 0 .3em, transparent .3em .9em), linear-gradient(170deg, #eef1f6, #b7c2d3 60%, #7f8ca3); }
+.card.tcg.kind-entrenador .card-art { background: radial-gradient(circle at 50% 45%, #fff 0%, #e8eef6 45%, #a9b6c9 100%) padding-box, linear-gradient(135deg, #f5f7fa, #9aa6b8 35%, #ffffff 55%, #7a879c) border-box; }
+.item-art { width: 72%; height: 88%; filter: drop-shadow(0 .25em .3em #0006); position: relative; z-index: 1; }
+.card.tcg.kind-movimiento .card-frame { background: radial-gradient(120% 50% at 50% 0%, #fff8, transparent 70%), repeating-linear-gradient(135deg, #ffffff12 0 .3em, transparent .3em .9em), linear-gradient(170deg, #eef1f6, color-mix(in srgb, var(--tc) 45%, #c5cdd9) 55%, color-mix(in srgb, var(--tc) 60%, #4a5568)); }
+.card.tcg .tm-mon { position: absolute; inset: 4% 4% 4% 30%; width: 66%; height: 92%; opacity: .95; }
+.card.tcg .tm-disc { position: absolute; left: 4%; bottom: 6%; width: 44%; height: auto; aspect-ratio: 1; z-index: 2; filter: drop-shadow(0 .2em .25em #0008); }
+.card.tcg.kind-movimiento .card-art.img-failed .tm-disc, .card.tcg.kind-movimiento .card-art:not(.has-img) .tm-disc { left: 25%; bottom: 8%; width: 50%; }
+.tcg-effect { font-size: .68em; line-height: 1.3; font-weight: 600; padding: .3em .45em; border-radius: .25em; background: #ffffffc4; }
+.card.tcg.kind-energia { background: linear-gradient(145deg, #ffffff, #d9dde2 40%, #f6f7f8 60%, #b9c0c7); box-shadow: 0 .3em .9em #000a, inset 0 0 0 .1em #8a939c; }
+.card.tcg.kind-energia .card-frame { background: repeating-conic-gradient(from 0deg at 50% 46%, #ffffff1c 0 10deg, transparent 10deg 20deg), radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--tc) 35%, #fff), var(--tc) 55%, color-mix(in srgb, var(--tc) 60%, #000)); }
+.card.tcg.kind-energia .card-art { flex: 1; height: auto; border: none; background: none; box-shadow: none; }
+.card.tcg.kind-energia .energy-glyph { width: 74%; padding: 10%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--tc) 40%, #fff), var(--tc) 60%, color-mix(in srgb, var(--tc) 60%, #000)); box-shadow: 0 0 0 .3em #fff, 0 0 0 .45em #0003, 0 .4em 1em #0007; }
+.card.tcg.kind-energia .tcg-name-row { justify-content: center; }
+.card.tcg.kind-energia .card-name { flex: 0 1 auto; color: #fff; text-shadow: 0 .08em .15em #000a; }
+.card.tcg.kind-energia .tcg-text { flex: 0 0 auto; }
+
+/* Rarezas */
+.card.tcg.rar-RH .card-art .holo { mix-blend-mode: color-dodge; }
+.card.tcg.is-ex, .card.tcg.rar-UR {
+  background: linear-gradient(135deg, #f4f4f4, #9e9e9e 22%, #ffffff 45%, #8a8a8a 68%, #e8e8e8);
+  background-size: 300% 300%; animation: silver 5s linear infinite;
+  box-shadow: 0 .3em .9em #000a, inset 0 0 0 .1em #6d6d6d;
+}
+.card.tcg.rar-UR .card-frame::before {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; mix-blend-mode: soft-light;
+  background: linear-gradient(115deg, #ff00aa55, #00e5ff55 30%, #ffff0055 55%, #76ff0355 80%); background-size: 300% 300%; animation: holo 6s linear infinite;
+}
+.card.tcg.rar-SR {
+  background: linear-gradient(135deg, #fff6c2, #d4a017 25%, #fff8d6 45%, #b8860b 70%, #ffe680);
+  background-size: 300% 300%; animation: silver 3s linear infinite;
+  box-shadow: 0 0 1.1em #ffd54a88, 0 .3em .9em #000a, inset 0 0 0 .1em #8d6a00;
+}
+.card.tcg.rar-SR .card-frame { background: radial-gradient(circle, #fff6 .06em, transparent .08em) 0 0 / .9em .9em, var(--tex), linear-gradient(172deg, #fff6c8, color-mix(in srgb, var(--tc) 45%, #e0b12a) 50%, color-mix(in srgb, var(--tc) 40%, #6b4f00)); }
+.card.tcg.rar-SR .card-art { background: radial-gradient(circle at 50% 38%, #fff 0%, #ffe9a6 40%, color-mix(in srgb, var(--tc) 50%, #b8860b) 100%) padding-box, linear-gradient(135deg, #fff7c2, #c9a227 30%, #fff2a8 50%, #a8821a 75%, #f3dc7a) border-box; }
+.card.tcg > .card-frame > * { position: relative; z-index: 1; }
+
+/* Dorso */
+.card.card-back {
+  padding: 0; border: .45em solid #1c2a6b; border-radius: .85em; overflow: hidden; position: relative;
+  background: radial-gradient(circle at 50% 50%, #3d5bd8, #1a2a8a 60%, #0d1550);
+  display: flex; align-items: center; justify-content: center;
+}
+.card-back .back-swirl { position: absolute; inset: -30%; background: repeating-conic-gradient(from 0deg, #ffffff12 0 12deg, transparent 12deg 30deg); border-radius: 50%; }
+.card-back .back-ball {
+  position: relative; width: 46%; aspect-ratio: 1; border-radius: 50%;
+  background: linear-gradient(#e53935 0 46%, #1b1b1b 46% 54%, #f4f4f4 54%);
+  box-shadow: 0 0 0 .3em #1b1b1b, 0 0 1.6em #ffcb3d66;
+}
+.card-back .back-ball::after { content: ''; position: absolute; inset: 50% auto auto 50%; width: 32%; height: 32%; transform: translate(-50%, -50%); border-radius: 50%; background: #f4f4f4; box-shadow: 0 0 0 .3em #1b1b1b; }
+.card-back .back-logo { position: absolute; bottom: 8%; font-size: 1.6em; color: #ffcb3d; filter: drop-shadow(0 0 .2em #000); }
+.card-back.size-xs { border-width: 1px; }
+.card-back.size-xs .back-logo, .card-back.size-xs .back-swirl { display: none; }
+.card-back.size-xs .back-ball { box-shadow: 0 0 0 1px #1b1b1b; }
+.card-back.size-xs .back-ball::after { box-shadow: none; }
+
+/* Tablero (tamaño pequeño): nombre, ilustración e insignias grandes */
+.card.tcg.size-sm .tcg-stage, .card.tcg.size-sm .tcg-hp, .card.tcg.size-sm .tcg-ex, .card.tcg.size-sm .tcg-info, .card.tcg.size-sm .tcg-text,
+.card.tcg.size-sm .tcg-wrr, .card.tcg.size-sm .card-foot, .card.tcg.size-sm .tcg-band, .card.tcg.size-sm .card-art .tcg-cost { display: none; }
+.card.tcg.size-sm .card-frame { gap: .25em; padding: .3em; }
+.card.tcg.size-sm .tcg-head { min-height: 0; }
+.card.tcg.size-sm .card-name { font-size: 1.5em; text-align: center; }
+.card.tcg.size-sm .tcg-type { width: 1.9em; height: 1.9em; }
+.card.tcg.size-sm .card-art { flex: 1; height: auto; }
+.card.tcg.size-sm .stat-bar { display: flex; font-size: 1.6em; }
+.card.tcg.size-sm .hp-bar { display: block; }
+.card.tcg.size-sm .st small { display: none; }
+.card.tcg.size-sm .st-atk.support small { display: inline; }
+.card.tcg.size-sm .tcg-name-row .tcg-cost { display: none; }
+
+/* Carta bloqueada */
+.card.tcg.locked .tcg-text, .card.tcg.locked .tcg-flavor { visibility: hidden; }
+.tcg-text { justify-content: safe center; }
+.card.tcg.type-oscuro .card-frame { background: var(--tex), linear-gradient(172deg, #6b6f80 0%, #4a4d5c 40%, #33343f 75%, #1d1e26 100%); }
+.card.tcg.type-oscuro .card-name { -webkit-text-stroke: 0; }
+.card.tcg.type-oscuro .tcg-attack, .card.tcg.type-oscuro .tcg-ability, .card.tcg.type-oscuro .tcg-wrr, .card.tcg.type-oscuro .card-foot, .card.tcg.type-oscuro .tcg-atk-note { color: #f2f2f2; }
+.card.tcg.type-oscuro .tcg-wrr, .card.tcg.type-oscuro .tcg-attack { border-color: #fff3; }
+.card.tcg.type-oscuro .tcg-flavor { color: #222; }
+.card.tcg.is-ex .card-art { height: 8.2em; }
+.card.tcg.size-sm .st-atk.support small { font-size: .7em; }

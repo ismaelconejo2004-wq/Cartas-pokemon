@@ -19,75 +19,132 @@ function costPips(card) {
   return h;
 }
 
-function kwLine(card, compact) {
-  if (!card.kw || !card.kw.length) return '';
-  if (compact) return `<div class="kw-icons">${card.kw.map(k => `<span title="${KEYWORDS[k].name}">${KEYWORDS[k].icon}</span>`).join('')}</div>`;
-  return `<div class="kw-line">${card.kw.map(k => `<span class="kw" title="${KEYWORDS[k].desc}">${KEYWORDS[k].icon} ${KEYWORDS[k].name}</span>`).join('')}</div>`;
-}
-
 /**
- * Dibuja una carta.
- * opts: size ('sm'|'md'|'lg'), cls, atk, def, attrs, hidden (dorso), locked (no la tienes)
+ * Dibuja una carta con un diseño inspirado en las cartas reales del JCC:
+ * marco amarillo, fase y PS arriba, ventana de ilustración enmarcada,
+ * ataque con daño a la derecha, debilidad/resistencia/retirada abajo.
+ * opts: size ('xs'|'sm'|'md'|'lg'), cls, atk, def, hp, attrs, hidden (dorso), locked (no la tienes), badge
  */
 function renderCard(id, opts = {}) {
   const size = opts.size || 'md';
-  if (opts.hidden) return `<div class="card card-back size-${size} ${opts.cls || ''}" ${opts.attrs || ''}><div class="back-logo">⚡</div></div>`;
+  if (opts.hidden) {
+    return `<div class="card card-back size-${size} ${opts.cls || ''}" ${opts.attrs || ''}><div class="back-swirl"></div><div class="back-ball"></div><div class="back-logo">⚡</div></div>`;
+  }
   const c = CARDS[id];
-  const cls = ['card', 'size-' + size, 'type-' + c.type, 'kind-' + c.kind];
+  const cls = ['card', 'tcg', 'size-' + size, 'type-' + c.type, 'kind-' + c.kind];
   if (c.rarity) cls.push('rar-' + c.rarity);
   if (c.ex) cls.push('is-ex');
   if (c.shiny) cls.push('is-shiny');
+  if (c.support) cls.push('is-support');
   if (opts.locked) cls.push('locked');
   if (opts.cls) cls.push(opts.cls);
   const t = TYPES[c.type];
-
-  const typeLine = `${kindLabel(c)} · ${typeIcon(c.type, 'ty-inline')} ${t.name}`;
-  const evoNote = c.kind === 'pokemon' && c.evo ? `<div class="evo-note">⤴ Evoluciona de <b>${CARDS[c.evo].name}</b></div>` : '';
-
-  // Estadísticas: ⚔️ ATK y ❤️ PS (vida)
-  let statBar = '', hpBar = '';
-  if (c.kind === 'pokemon') {
-    const atk = opts.atk !== undefined ? opts.atk : c.atk;
-    const maxHp = opts.def !== undefined ? opts.def : c.def;
-    const hp = opts.hp !== undefined ? opts.hp : maxHp;
-    const atkCls = atk > c.atk ? 'up' : atk < c.atk ? 'down' : '';
-    const hpCls = hp < maxHp ? 'hurt' : maxHp > c.def ? 'up' : maxHp < c.def ? 'down' : '';
-    const atkBox = c.support
-      ? '<span class="st st-atk support" title="Pokémon de apoyo: no ataca"><small>APOYO</small></span>'
-      : `<span class="st st-atk ${atkCls}" title="Ataque: daño que inflige"><b>${atk}</b><small>ATK</small></span>`;
-    const hpBox = `<span class="st st-hp ${hpCls}" title="Puntos de Salud: daño que aguanta"><b>${hp}</b>${hp < maxHp ? `<i>/${maxHp}</i>` : ''}<small>PS</small></span>`;
-    statBar = `<div class="stat-bar">${atkBox}${hpBox}</div>`;
-    if (size === 'sm') {
-      const pct = Math.max(0, Math.min(100, hp / Math.max(1, maxHp) * 100));
-      hpBar = `<div class="hp-bar"><div class="${pct <= 34 ? 'low' : pct <= 67 ? 'mid' : ''}" style="width:${pct}%"></div></div>`;
-    }
-  }
   const rar = c.rarity ? RARITIES[c.rarity] : null;
-  const foot = c.kind === 'energia'
-    ? '<div class="card-foot"><span class="rar-tag">Energía básica</span></div>'
-    : `<div class="card-foot"><span class="rar-tag" title="${rar.name}"><span class="rar-sym">${rar.symbol}</span> ${rar.name}</span><span class="set-tag">${SETS[c.set].code} ${String(c.number).padStart(3, '0')}/${c.setTotal}</span></div>`;
+  const cost = c.kind !== 'energia' ? `<span class="tcg-cost" title="Coste en energía para jugarla">${costPips(c)}</span>` : '';
 
-  const exBadge = c.ex ? '<span class="ex-badge">EX</span>' : '';
-  const shinyBadge = c.shiny ? '<span class="shiny-badge">✨</span>' : '';
-  const emoji = opts.locked && !c.img ? '❔' : c.art;
-  let art;
+  // Ilustración: arte oficial (Pokémon y MT), SVG (objetos) o símbolo (energía)
+  const imgTag = (src, extra = '') => `<img class="art-img ${extra}" src="${src}" alt="${opts.locked ? 'Carta sin descubrir' : c.name}" loading="lazy" decoding="async" draggable="false" onload="this.parentNode.classList.add('img-ok')" onerror="this.parentNode.classList.add('img-failed')"><span class="art-emoji fallback">${opts.locked ? '❔' : c.art}</span>`;
+  let art, hasImg = false;
   if (c.kind === 'energia') art = `<span class="energy-glyph">${typeGlyph(c.type)}</span>`;
-  else if (c.img) art = `<img class="art-img ${c.imgItem ? 'item' : ''}" src="${c.img}" alt="${opts.locked ? 'Carta sin descubrir' : c.name}" loading="lazy" decoding="async" draggable="false" onload="this.parentNode.classList.add('img-ok')" onerror="this.parentNode.classList.add('img-failed')"><span class="art-emoji fallback">${emoji}</span>`;
-  else art = `<span class="art-emoji">${emoji}</span>`;
-  const flavor = c.flavor ? `<div class="flavor ${c.text ? 'extra' : ''}">${c.flavor}</div>` : '';
+  else if (c.kind === 'pokemon' && c.img) { art = imgTag(c.img); hasImg = true; }
+  else if (c.kind === 'movimiento') {
+    const dex = MOVE_ART[c.id];
+    art = (dex ? imgTag(artworkUrl(dex), 'tm-mon') : '') + tmDisc(c.type);
+    hasImg = !!dex;
+  } else if (ITEM_ART[c.id]) art = `<svg class="item-art" viewBox="0 0 100 100" aria-hidden="true">${ITEM_ART[c.id]}</svg>`;
+  else art = `<span class="art-emoji">${c.art}</span>`;
+  const artBox = (extra = '') => `<div class="card-art ${hasImg ? 'has-img' : ''}">${art}${extra}<div class="holo"></div></div>`;
+  const foot = c.kind === 'energia' ? '' :
+    `<div class="card-foot"><span class="set-tag">${SETS[c.set].code} ${String(c.number).padStart(3, '0')}/${c.setTotal}</span><span class="rar-tag" title="${rar.name}"><span class="rar-sym">${rar.symbol}</span>${size === 'lg' ? ' ' + rar.name : ''}</span></div>`;
 
+  let body;
+  if (c.kind === 'pokemon') body = pokemonCardBody(c, opts, size, cost, artBox, foot);
+  else if (c.kind === 'energia') {
+    body = `
+      <div class="tcg-band energy"><span>ENERGÍA</span></div>
+      <div class="tcg-name-row"><span class="card-name">Energía ${t.name}</span></div>
+      ${artBox()}
+      <div class="tcg-text"><div class="tcg-rule">Energía básica · Juega 1 por turno. Paga costes de tipo ${t.name} o cualquier coste numérico.</div></div>`;
+  } else {
+    const isTM = c.kind === 'movimiento';
+    const sub = isTM ? 'MÁQUINA TÉCNICA' : (TRAINER_SUB[c.id] || 'Objeto').toUpperCase();
+    const rule = isTM
+      ? `Movimiento de tipo ${typeIcon(c.type, 'ty-inline')} ${t.name}. Se usa una vez y va a la pila de descartes.`
+      : TRAINER_SUB[c.id] ? 'Juega esta carta y sigue su efecto; luego, descártala.'
+        : 'Puedes jugar cualquier número de cartas de Objeto durante tu turno.';
+    body = `
+      <div class="tcg-band ${isTM ? 'tm' : 'trainer'}"><span>${isTM ? 'MOVIMIENTO' : 'ENTRENADOR'}</span><small>${sub}</small></div>
+      <div class="tcg-name-row"><span class="card-name">${c.name}</span>${cost}</div>
+      ${artBox()}
+      <div class="tcg-text"><div class="tcg-effect">${c.effects.map(describeEffect).join(' ')}</div><div class="tcg-rule">${rule}</div></div>
+      ${foot}`;
+  }
   return `<div class="${cls.join(' ')}" data-id="${c.id}" ${opts.attrs || ''} style="--tc:${t.color}">
-    <div class="card-frame">
-      <div class="card-head"><span class="card-name">${c.name}</span><span class="card-cost" title="Coste en energía">${costPips(c)}</span></div>
-      <div class="card-art ${c.img && c.kind !== 'energia' ? 'has-img' : ''}">${art}${typeIcon(c.type, 'art-type')}${exBadge}${shinyBadge}<div class="holo"></div></div>
-      ${statBar}${hpBar}
-      <div class="card-typeline">${typeLine}</div>
-      <div class="card-text">${kwLine(c, false)}${c.text || ''}${evoNote}${flavor}</div>
-      ${kwLine(c, true)}
-      ${foot}
-    </div>
+    <div class="card-frame">${body}</div>
     ${opts.badge || ''}
   </div>`;
+}
+
+function pokemonCardBody(c, opts, size, cost, artBox, foot) {
+  const t = TYPES[c.type];
+  const atk = opts.atk !== undefined ? opts.atk : c.atk;
+  const maxHp = opts.def !== undefined ? opts.def : c.def;
+  const hp = opts.hp !== undefined ? opts.hp : maxHp;
+  const atkCls = atk > c.atk ? 'up' : atk < c.atk ? 'down' : '';
+  const hpCls = hp < maxHp ? 'hurt' : maxHp > c.def ? 'up' : maxHp < c.def ? 'down' : '';
+
+  // Cabecera: fase (con la preevolución), nombre, PS y símbolo de tipo
+  const stage = c.ex ? 'EX' : ['BÁSICO', 'FASE 1', 'FASE 2'][c.stage] || 'FASE ' + c.stage;
+  const prevo = c.evo && CARDS[c.evo].img ? `<img class="tcg-prevo" src="${CARDS[c.evo].img}" alt="" loading="lazy" title="Evoluciona de ${CARDS[c.evo].name}">` : '';
+  const exLogo = c.ex ? '<span class="tcg-ex">EX</span>' : '';
+  const head = `
+    <div class="tcg-head">
+      <span class="tcg-stage">${prevo}${stage}</span>
+      <span class="card-name">${c.ex ? c.name.replace(/\s*EX$/, "") : c.name}</span>${exLogo}
+      <span class="tcg-hp ${hpCls}" title="Puntos de Salud"><small>PS</small><b>${hp}</b>${hp < maxHp ? `<i>/${maxHp}</i>` : ''}</span>
+      ${typeIcon(c.type, 'tcg-type')}
+    </div>`;
+
+  // Tira de información bajo la ilustración, como el nº de Pokédex de las cartas reales
+  const dex = DEX[c.id] ? `Nº ${String(DEX[c.id]).padStart(3, '0')}` : '';
+  const info = `<div class="tcg-info">${dex}${dex ? ' · ' : ''}Pokémon ${t.name}${c.evo ? ` · Evoluciona de ${CARDS[c.evo].name}` : ''}</div>`;
+
+  // Habilidades (palabras clave y efectos) con la etiqueta roja de "Habilidad"
+  const abil = [];
+  for (const k of c.kw || []) abil.push(`<div class="tcg-ability"><span class="tcg-abil-tag">Habilidad</span><b>${KEYWORDS[k].icon} ${KEYWORDS[k].name}</b><span class="tcg-abil-desc">${KEYWORDS[k].desc}</span></div>`);
+  if (c.passive) abil.push(`<div class="tcg-ability passive"><span class="tcg-abil-tag">Pasiva</span><b>${c.passive.name}</b><span class="tcg-abil-desc">${describePassive(c.passive)}</span></div>`);
+  if (c.enter) abil.push(`<div class="tcg-ability enter"><span class="tcg-abil-tag">${c.evo ? 'Al evolucionar' : 'Al jugarlo'}</span><span class="tcg-abil-desc show">${c.enter.map(describeEffect).join(' ')}</span></div>`);
+  if (c.death) abil.push(`<div class="tcg-ability enter"><span class="tcg-abil-tag">Al caer</span><span class="tcg-abil-desc show">${c.death.map(describeEffect).join(' ')}</span></div>`);
+
+  // Ataque: nombre y daño a la derecha (los de apoyo no atacan)
+  const attackRow = c.support
+    ? '<div class="tcg-attack support"><span class="tcg-atk-cost">' + typeIcon('incoloro', 'tcg-pip') + '</span><b>Apoyo</b><span class="tcg-atk-note">No ataca; aguanta golpes en la casilla de ataque.</span></div>'
+    : `<div class="tcg-attack"><span class="tcg-atk-cost">${typeIcon(c.type, 'tcg-pip')}</span><b>${attackName(c)}</b><span class="tcg-dmg ${atkCls}" title="Daño de ataque (ATK)">${atk}</span></div>`;
+
+  // Debilidad, resistencia y retirada
+  const weak = weaknessesOf(c.type);
+  const bottom = `
+    <div class="tcg-wrr">
+      <span><small>debilidad</small>${weak.length ? weak.map(w => typeIcon(w, 'tcg-pip')).join('') + '<b>×2</b>' : '<b>—</b>'}</span>
+      <span><small>resistencia</small><b>—</b></span>
+      <span><small>retirada</small>${typeIcon('incoloro', 'tcg-pip').repeat(RETREAT_COST)}</span>
+    </div>`;
+  const exRule = c.ex ? '<div class="tcg-rule ex">Regla de los Pokémon EX: si este Pokémon cae, su entrenador pierde 3 PV.</div>' : '';
+  const flavor = c.flavor ? `<div class="tcg-flavor">${c.flavor}</div>` : '';
+
+  // En el tablero (tamaño pequeño) se muestran insignias grandes de ATK y PS y la barra de vida
+  const atkBox = c.support
+    ? '<span class="st st-atk support" title="Pokémon de apoyo: no ataca"><small>APOYO</small></span>'
+    : `<span class="st st-atk ${atkCls}" title="Ataque: daño que inflige"><b>${atk}</b><small>ATK</small></span>`;
+  const hpBox = `<span class="st st-hp ${hpCls}" title="Puntos de Salud"><b>${hp}</b><small>PS</small></span>`;
+  const pct = Math.max(0, Math.min(100, hp / Math.max(1, maxHp) * 100));
+  const small = `<div class="stat-bar">${atkBox}${hpBox}</div><div class="hp-bar"><div class="${pct <= 34 ? 'low' : pct <= 67 ? 'mid' : ''}" style="width:${pct}%"></div></div>`;
+
+  return `${head}
+    ${artBox(cost + (c.shiny ? '<span class="shiny-badge">✨</span>' : ''))}
+    ${info}
+    <div class="tcg-text">${abil.join('')}${attackRow}${exRule}</div>
+    ${bottom}${flavor}${small}${foot}`;
 }
 
 /* ---------- Efecto 3D y brillo que sigue al ratón ---------- */

@@ -72,11 +72,13 @@ js/sfx.js            efectos de sonido (Web Audio)
 js/engine.js         reglas: turnos, energía, efectos, combate
 js/ai.js             IA del rival y generación de mazos rivales
 js/icons.js          iconos SVG de la interfaz y símbolos de tipo
+js/card-art.js      ilustraciones SVG de objetos, discos MT, nombres de ataque y debilidades
 js/ui-*.js, main.js  interfaz
 ```
 
 ## Interfaz y accesibilidad
 
+- Cartas con diseño inspirado en el JCC real: borde amarillo (plateado en EX y Ultra Raras, dorado en Raras Secretas), fondo con textura según el tipo, fase evolutiva y PS en la cabecera, ilustración oficial enmarcada, ataque con su coste y daño, debilidad/resistencia/retirada, texto de Pokédex y número de colección. Objetos, MT y energías tienen su propio diseño.
 - Estilos organizados con variables de diseño (colores, superficies, radios, sombras y movimiento) al principio de `css/styles.css`.
 - Iconos y símbolos de tipo en SVG (sin emojis en la interfaz), tipografía Rubik con alternativa del sistema si no hay conexión.
 - Funciona con teclado: `Tab` recorre cartas y botones, `Enter` las juega, y en la partida `Espacio` ejecuta la acción principal, `Esc` cancela y `?` abre la ayuda. Los diálogos se cierran con `Esc` y mantienen el foco dentro.
