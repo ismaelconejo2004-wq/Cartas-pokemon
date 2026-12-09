@@ -438,7 +438,7 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
       case 'buff':
         tc.tAtk += e.atk; tc.tDef += e.def;
         fx(g, { t: 'buff', uid: tc.uid });
-        log(g, `${CARDS[tc.id].name} obtiene +${e.atk}/+${e.def} este turno.`);
+        log(g, `${CARDS[tc.id].name} obtiene ${buffLogText(e.atk, e.def)}.`);
         break;
       case 'counters':
         tc.cAtk += e.atk; tc.cDef += e.def;
@@ -599,13 +599,27 @@ function runPassives(g, when) {
   }
 }
 
+function buffLogText(atk, def) {
+  const parts = [];
+  if (atk) parts.push(`+${atk} ATK este turno`);
+  if (def) parts.push(`+${def} PS hasta su próximo turno`);
+  return parts.join(' y ');
+}
+
 function endTurn(g) {
   if (g.winner !== null) return;
   const pl = g.players[g.active];
   runPassives(g, 'endTurn');
   if (g.winner !== null) return;
   // el daño se mantiene entre turnos; solo caducan las mejoras temporales
-  for (const p of g.players) p.board.forEach(c => { c.tAtk = 0; c.tDef = 0; });
+  // el ATK extra caduca al acabar el turno; los PS extra protegen hasta el
+  // inicio del siguiente turno de su dueño (así sirven contra los ataques rivales)
+  for (const p of g.players) p.board.forEach(c => { c.tAtk = 0; });
+  g.players[1 - g.active].board.forEach(c => {
+    if (!c.tDef) return;
+    c.tDef = 0;
+    c.damage = Math.max(0, Math.min(c.damage, getDef(g, c) - 1)); // al caducar no lo debilita
+  });
   pl.board.forEach(c => { c.frozen = false; }); // el hielo dura el turno de su dueño
   while (pl.hand.length > HAND_LIMIT) {
     // descarta la carta más cara

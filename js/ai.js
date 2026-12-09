@@ -139,7 +139,7 @@ function bestTargetFor(g, pIdx, effect) {
       case 'tap': if (enemy && !c.asleep && !c.frozen) v = getAtk(g, c) * 0.8 + 0.5 + (c.uid === g.players[c.owner].activeUid ? 2 : 0); break;
       case 'bounce': if (enemy) v = creatureValue(g, c) * 0.8 + (c.under.length ? 3 : 0); break;
       case 'buff':
-        if (!enemy && c) v = (canAttack(g, c) ? effect.atk * 1.5 : 0) + (effect.def ? 0.5 : 0);
+        if (!enemy && c) v = (canAttack(g, c) ? effect.atk * 1.5 : 0) + (effect.def ? effect.def * (c.uid === g.players[c.owner].activeUid ? 0.9 : 0.25) : 0);
         break;
       case 'counters': if (!enemy && c) v = (effect.atk + effect.def) * 1.5 + getAtk(g, c) * 0.1; break;
     }

@@ -53,6 +53,14 @@ Efectos sintetizados con Web Audio (sin archivos): jugar cartas, energía, golpe
 
 Botón junto al altavoz en la barra superior o tecla <kbd>F</kbd> (y <kbd>Esc</kbd> para salir). Se oculta en navegadores que no la permiten, como Safari en iPhone.
 
+### Sprites 3D en el tablero
+
+Cada Pokémon en juego muestra su sprite animado en 3D (de Pokémon Showdown, vía PokeAPI) sobre su carta: los tuyos de espaldas y los del rival de frente. Salen de la Poké Ball con un destello al entrar, embisten al atacar, parpadean en rojo al recibir daño, se vuelven una silueta brillante al evolucionar y se hunden al ser debilitados. Se activan o desactivan con el botón del cubo en la barra superior o la tecla <kbd>S</kbd>.
+
+### Mejoras temporales de PS
+
+El ATK extra de cartas como Crecimiento dura hasta el final de tu turno, pero los PS extra (Superpoción, Crecimiento, Puño Dinámico…) se mantienen durante el turno del rival y caducan al empezar tu siguiente turno, así que protegen de verdad contra sus ataques. Si al caducar el daño acumulado alcanzara los PS, el Pokémon se queda con 1 PS en lugar de debilitarse.
+
 ● Común · ◆ Poco común · ★ Rara · ★ Rara Holo · ★★ Ultra Rara (EX y legendarios) · ✦ Rara Secreta (Mew, Mewtwo, Lugia, Ho-Oh, variocolores…)
 
 | Sobre | Coste | Contenido |

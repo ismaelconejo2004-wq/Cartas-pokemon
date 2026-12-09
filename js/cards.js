@@ -146,6 +146,10 @@ const DEX = {
   bellossom: 182, sunkern: 191, shuckle: 213, slowking: 199, blissey: 242,
 };
 const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/';
+// Sprite animado en 3D (estilo Pokémon Showdown): de frente o de espaldas
+function sprite3dUrl(dex, shiny, back) {
+  return `${SPRITE_BASE}pokemon/other/showdown/${back ? 'back/' : ''}${shiny ? 'shiny/' : ''}${dex}.gif`;
+}
 function artworkUrl(dex, shiny) {
   return `${SPRITE_BASE}pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${dex}.png`;
 }
@@ -400,10 +404,10 @@ const TARGET_TEXT = {
   anyCreature: 'un Pokémon (tuyo o rival)',
 };
 
-function bonusText(atk, def) {
+function bonusText(atk, def, temp) {
   const parts = [];
-  if (atk) parts.push(`${atk > 0 ? '+' : '−'}${Math.abs(atk)} ⚔️ATK`);
-  if (def) parts.push(`${def > 0 ? '+' : '−'}${Math.abs(def)} ❤️PS`);
+  if (atk) parts.push(`${atk > 0 ? '+' : '−'}${Math.abs(atk)} ⚔️ATK${temp ? ' este turno' : ''}`);
+  if (def) parts.push(`${def > 0 ? '+' : '−'}${Math.abs(def)} ❤️PS${temp ? ' hasta tu próximo turno' : ''}`);
   return parts.join(' y ');
 }
 
@@ -417,7 +421,7 @@ function describeEffect(e) {
     case 'freeze': return `Congela ❄️ a ${T}: no podrá atacar ni cambiarse en su próximo turno.`;
     case 'tap': return `Duerme 💤 a ${T}: no podrá atacar en su próximo turno.`;
     case 'bounce': return `Devuelve ${T} a la mano de su entrenador.`;
-    case 'buff': return `${cap(T)} gana ${bonusText(e.atk, e.def)} este turno.`;
+    case 'buff': return `${cap(T)} gana ${bonusText(e.atk, e.def, true)}.`;
     case 'counters': return `${cap(T)} gana ${bonusText(e.atk, e.def)} para siempre.`;
     case 'draw': return `Roba ${n} carta${e.n > 1 ? 's' : ''}.`;
     case 'gain': return `Recuperas ${n} PV.`;
@@ -429,7 +433,7 @@ function describeEffect(e) {
     case 'damageEnemyPlayer': return `Inflige ${n} de daño al entrenador rival.`;
     case 'tapEnemies': return 'Duerme 💤 a todos los Pokémon rivales: no podrán atacar en su próximo turno.';
     case 'tapRandomEnemy': return `Duerme 💤 a ${e.n > 1 ? n + ' Pokémon rivales' : 'un Pokémon rival'} al azar: no podrá${e.n > 1 ? 'n' : ''} atacar en su próximo turno.`;
-    case 'buffAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def)} este turno.`;
+    case 'buffAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def, true)}.`;
     case 'countersAll': return `Tus Pokémon ganan ${bonusText(e.atk, e.def)} para siempre.`;
   }
   return '';

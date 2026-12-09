@@ -15,12 +15,15 @@ const App = {
     App.updateHeader();
     Sfx.updateButton();
     $('#sound-toggle').onclick = () => Sfx.toggle();
+    Sprites3D.updateButton();
+    $('#sprites-toggle').onclick = () => Sprites3D.toggle();
     Fullscreen.init();
-    // M: silenciar / activar el sonido · F: pantalla completa (fuera de campos de texto)
+    // M: silenciar / activar el sonido · F: pantalla completa · S: sprites 3D (fuera de campos de texto)
     document.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target.matches && e.target.matches('input, textarea, select'))) return;
       if (e.key === 'm' || e.key === 'M') Sfx.toggle();
       else if (e.key === 'f' || e.key === 'F') Fullscreen.toggle();
+      else if (e.key === 's' || e.key === 'S') Sprites3D.toggle();
     });
     App.show('inicio');
   },
