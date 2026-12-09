@@ -1821,3 +1821,7 @@ body.is-fullscreen { background-attachment: fixed; }
   .insp-side { max-width: 92vw; align-items: center; text-align: center; }
   .insp-side .kw-help { display: none; }
 }
+/* en 3D los contenedores comparten plano con las cartas: los clics van solo a las cartas */
+.g-board.is-25d .field3d, .g-board.is-25d .formation, .g-board.is-25d .bench-grid, .g-board.is-25d .slot { pointer-events: none; }
+.g-board.is-25d .creature { pointer-events: auto; transform: translateZ(1px); }
+.g-board.is-25d .creature.tapped { transform: translateZ(1px) rotateZ(7deg); }
