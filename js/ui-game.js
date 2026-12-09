@@ -159,8 +159,6 @@ function renderGame(root) {
 
   const creatureHTML = (c, isActive) => {
     const cls = ['creature', isActive ? 'is-active' : 'is-bench'];
-    const sprite = Sprites3D.html(c, me.board.includes(c));
-    if (sprite) cls.push('has-3d');
     if (c.tapped || c.asleep) cls.push('tapped');
     if (c.frozen) cls.push('frozen');
     if (isSupport(c)) cls.push('is-support');
@@ -175,7 +173,7 @@ function renderGame(root) {
     const interactive = targetSet.has(c.uid) || pickable.has(c.uid);
     return `<div class="${cls.join(' ')}" data-creature="${c.uid}" ${interactive ? `role="button" tabindex="0" aria-label="${CARDS[c.id].name}, ${atk} ATK, ${def - c.damage} PS"` : ''}>
       ${renderCard(c.id, { size: 'sm', atk, def, hp: def - c.damage })}
-      ${sprite}${pred}${evo}${tags}
+      ${pred}${evo}${tags}
     </div>`;
   };
 
@@ -316,7 +314,7 @@ function renderGame(root) {
   root.innerHTML = `
   <div class="game ${mode ? 'mode-' + mode : ''}">
     <div class="g-foe">${playerPanel(foe, 1)}</div>
-    <div class="g-board ${Sprites3D.on ? 'is-25d' : ''}">
+    <div class="g-board">
       <div class="field3d">
         ${formation(foe, 1)}
         <div class="vs-line" aria-hidden="true"><span>VS</span></div>
@@ -366,7 +364,7 @@ function rerender() {
   const root = $('#view');
   // guarda la posición de cada carta para animar las que desaparecen
   const rects = new Map();
-  $$('[data-creature]', root).forEach(el => rects.set(+el.dataset.creature, { rect: el.getBoundingClientRect(), html: el.querySelector('.card').outerHTML, sprite: el.querySelector('.poke3d-wrap') ? el.querySelector('.poke3d-wrap').outerHTML : '', fs: parseFloat(getComputedStyle(el).getPropertyValue('--fs')), k: getComputedStyle(el).getPropertyValue('--k').trim() }));
+  $$('[data-creature]', root).forEach(el => rects.set(+el.dataset.creature, { rect: el.getBoundingClientRect(), html: el.querySelector('.card').outerHTML, fs: parseFloat(getComputedStyle(el).getPropertyValue('--fs')), k: getComputedStyle(el).getPropertyValue('--k').trim() }));
   $$('[data-player]', root).forEach(el => rects.set('p' + el.dataset.player, { rect: el.getBoundingClientRect() }));
   // conserva el foco del teclado entre renderizados
   const f = document.activeElement;
@@ -379,34 +377,6 @@ function rerender() {
     if (el) el.focus({ preventScroll: true });
   }
 }
-
-/* ---------------- Sprites 3D sobre las cartas ---------------- */
-const Sprites3D = (() => {
-  const KEY = 'pkm-sprites3d';
-  let on = localStorage.getItem(KEY) !== 'off';
-  function updateButton() {
-    const b = document.getElementById('sprites-toggle');
-    if (!b) return;
-    b.innerHTML = icon('cube');
-    b.classList.toggle('off', !on);
-    b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', on ? 'Ocultar sprites 3D' : 'Mostrar sprites 3D');
-  }
-  function toggle() {
-    on = !on;
-    localStorage.setItem(KEY, on ? 'on' : 'off');
-    updateButton();
-    if (typeof toast === 'function') toast(on ? 'Sprites 3D activados' : 'Sprites 3D desactivados');
-    if (GameUI.g && App.current === 'jugar') rerender();
-  }
-  // Tus Pokémon se ven de espaldas y los del rival de frente, como en los juegos
-  function html(c, mine) {
-    const card = CARDS[c.id], dex = DEX[c.id];
-    if (!on || !dex) return '';
-    return `<div class="poke3d-wrap" aria-hidden="true"><span class="poke3d-shadow"></span><img class="poke3d" src="${sprite3dUrl(dex, card.shiny, mine)}" alt="" draggable="false" onerror="this.closest('.creature') && this.closest('.creature').classList.remove('has-3d'); this.parentNode.remove()"></div>`;
-  }
-  return { html, toggle, updateButton, get on() { return on; } };
-})();
 
 /* ---------------- Animaciones ---------------- */
 function playFx(oldRects) {
@@ -454,13 +424,13 @@ function playFx(oldRects) {
         const old = oldRects.get(ev.uid);
         if (!old || elOf(ev.uid)) break;
         const ghost = document.createElement('div');
-        ghost.className = 'ko-ghost ' + (ev.t === 'ko' ? 'ko' : 'bounce') + (old.sprite ? ' has-3d' : '');
-        ghost.innerHTML = old.html + (old.sprite || '') + (ev.t === 'ko' ? '<div class="ko-stamp">K.O.</div>' : '');
+        ghost.className = 'ko-ghost ' + (ev.t === 'ko' ? 'ko' : 'bounce');
+        ghost.innerHTML = old.html + (ev.t === 'ko' ? '<div class="ko-stamp">K.O.</div>' : '');
         Object.assign(ghost.style, { left: old.rect.left + 'px', top: old.rect.top + 'px', width: old.rect.width + 'px', height: old.rect.height + 'px' });
         if (old.fs) ghost.style.setProperty('--fs', old.fs + 'px');
         if (old.k) ghost.style.setProperty('--k', old.k);
         document.body.appendChild(ghost);
-        setTimeout(() => ghost.remove(), old.sprite && ev.t === 'ko' ? 1500 : 1100);
+        setTimeout(() => ghost.remove(), 1100);
         break;
       }
     }

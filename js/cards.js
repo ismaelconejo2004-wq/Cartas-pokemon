@@ -146,10 +146,6 @@ const DEX = {
   bellossom: 182, sunkern: 191, shuckle: 213, slowking: 199, blissey: 242,
 };
 const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/';
-// Sprite animado en 3D (estilo Pokémon Showdown): de frente o de espaldas
-function sprite3dUrl(dex, shiny, back) {
-  return `${SPRITE_BASE}pokemon/other/showdown/${back ? 'back/' : ''}${shiny ? 'shiny/' : ''}${dex}.gif`;
-}
 function artworkUrl(dex, shiny) {
   return `${SPRITE_BASE}pokemon/other/official-artwork/${shiny ? 'shiny/' : ''}${dex}.png`;
 }

@@ -6,7 +6,7 @@ Proyecto de fans para uso personal, sin relación con Nintendo, Game Freak, The 
 
 Las cartas Pokémon, de Entrenador y de Energía muestran la **carta real del JCC** correspondiente, sacada de los PDF de `por-serie/` (datos e imágenes de [TCGdex](https://tcgdex.dev)) y guardada en `img/cartas/`. Encima de la carta real se ven los datos del juego: el coste arriba a la derecha y, abajo, ATK, habilidades, rareza y PS. Como el texto impreso es el del JCC, las reglas de la carta en este juego aparecen al pasar el ratón por encima y en el inspector de la Colección. Se eligen ediciones clásicas: Kanto sale de Edición Básica, Jungla y Fósil; Johto de Neo Genesis y HeartGold SoulSilver; los EX de XY Evoluciones; los variocolores de sus versiones shiny reales y las energías de Negro y Blanco. Las MT no existen en el JCC y conservan su diseño propio. Las cartas que aún no tienes aparecen borrosas en la Colección.
 
-Los sprites 3D del tablero y las ilustraciones de las MT se cargan desde [PokeAPI/sprites](https://github.com/PokeAPI/sprites), así que para ellos hace falta conexión a internet.
+Las ilustraciones de las MT se cargan desde [PokeAPI/sprites](https://github.com/PokeAPI/sprites), así que para ellas hace falta conexión a internet.
 
 ## Cómo jugar
 
@@ -54,10 +54,6 @@ Efectos sintetizados con Web Audio (sin archivos): jugar cartas, energía, golpe
 ### Pantalla completa
 
 Botón junto al altavoz en la barra superior o tecla <kbd>F</kbd> (y <kbd>Esc</kbd> para salir). Se oculta en navegadores que no la permiten, como Safari en iPhone.
-
-### Sprites 3D en el tablero
-
-Cada Pokémon en juego muestra su sprite animado en 3D (de Pokémon Showdown, vía PokeAPI) sobre su carta: los tuyos de espaldas y los del rival de frente. Salen de la Poké Ball con un destello al entrar, embisten al atacar, parpadean en rojo al recibir daño, se vuelven una silueta brillante al evolucionar y se hunden al ser debilitados. Con los sprites activados el campo se ve en 2.5D: el tablero se inclina como una mesa vista desde el lado del jugador y cada sprite se queda de pie sobre su carta, con su sombra. Las cartas siguen mostrando su ATK y PS, y al pasar el ratón por encima se ven en grande. Se activan o desactivan con el botón del cubo en la barra superior o la tecla <kbd>S</kbd> (sin ellos el tablero vuelve a la vista cenital).
 
 ### Inspector de cartas
 
