@@ -41,6 +41,7 @@ function renderCard(id, opts = {}) {
   const t = TYPES[c.type];
   const rar = c.rarity ? RARITIES[c.rarity] : null;
   const cost = c.kind !== 'energia' ? `<span class="tcg-cost" title="Coste en energía para jugarla">${costPips(c)}</span>` : '';
+  if (c.real) return realCard(c, opts, size, cls, cost, rar);
 
   // Ilustración: arte oficial (Pokémon y MT), SVG (objetos) o símbolo (energía)
   const imgTag = (src, extra = '') => `<img class="art-img ${extra}" src="${src}" alt="${opts.locked ? 'Carta sin descubrir' : c.name}" loading="lazy" decoding="async" draggable="false" onload="this.parentNode.classList.add('img-ok')" onerror="this.parentNode.classList.add('img-failed')"><span class="art-emoji fallback">${opts.locked ? '❔' : c.art}</span>`;
@@ -81,6 +82,45 @@ function renderCard(id, opts = {}) {
   }
   return `<div class="${cls.join(' ')}" data-id="${c.id}" ${opts.attrs || ''} style="--tc:${t.color}">
     <div class="card-frame">${body}</div>
+    ${opts.badge || ''}
+  </div>`;
+}
+
+/* Carta real del JCC (imagen de los PDF de por-serie/) con los datos del juego encima:
+   coste arriba a la derecha y, abajo, habilidades, rareza, ATK y PS. */
+function realCard(c, opts, size, cls, cost, rar) {
+  cls.push('real');
+  const t = TYPES[c.type];
+  let over = '';
+  if (c.kind !== 'energia') over += `<div class="real-cost">${cost}</div>`;
+  if (c.shiny) over += '<span class="shiny-badge">✨</span>';
+  if (c.kind === 'pokemon') {
+    const atk = opts.atk !== undefined ? opts.atk : c.atk;
+    const maxHp = opts.def !== undefined ? opts.def : c.def;
+    const hp = opts.hp !== undefined ? opts.hp : maxHp;
+    const atkCls = atk > c.atk ? 'up' : atk < c.atk ? 'down' : '';
+    const hpCls = hp < maxHp ? 'hurt' : maxHp > c.def ? 'up' : maxHp < c.def ? 'down' : '';
+    const icons = (c.kw || []).map(k => `<span title="${KEYWORDS[k].name}">${KEYWORDS[k].icon}</span>`);
+    if (c.passive) icons.push(`<span title="${c.passive.name}">♾️</span>`);
+    if (c.enter) icons.push(`<span title="${c.evo ? 'Al evolucionar' : 'Al jugarlo'}">▶</span>`);
+    if (c.death) icons.push('<span title="Al caer">💀</span>');
+    const atkBox = c.support
+      ? '<span class="st st-atk support" title="Pokémon de apoyo: no ataca"><small>APOYO</small></span>'
+      : `<span class="st st-atk ${atkCls}" title="Ataque: daño que inflige"><b>${atk}</b><small>ATK</small></span>`;
+    const hpBox = `<span class="st st-hp ${hpCls}" title="Puntos de Salud"><b>${hp}</b><small>PS</small></span>`;
+    const pct = Math.max(0, Math.min(100, hp / Math.max(1, maxHp) * 100));
+    over += `<div class="real-bar">
+      ${atkBox}<span class="real-kw">${icons.join('')}${c.ex ? '<b class="real-ex">EX</b>' : ''}</span>
+      <span class="real-rar" title="${rar.name}">${rar.symbol}</span>${hpBox}
+    </div>
+    <div class="hp-bar"><div class="${pct <= 34 ? 'low' : pct <= 67 ? 'mid' : ''}" style="width:${pct}%"></div></div>`;
+  } else if (rar) {
+    over += `<div class="real-bar slim"><span class="real-kind">${c.kind === 'movimiento' ? 'MT' : 'Entrenador'}</span><span class="real-rar" title="${rar.name}">${rar.symbol}</span></div>`;
+  }
+  const alt = opts.locked ? 'Carta sin descubrir' : `${c.name} (${c.real.set} ${c.real.num})`;
+  return `<div class="${cls.join(' ')}" data-id="${c.id}" ${opts.attrs || ''} style="--tc:${t.color}">
+    <img class="real-img" src="${c.real.img}" alt="${alt}" loading="lazy" decoding="async" draggable="false">
+    <div class="holo"></div>${over}
     ${opts.badge || ''}
   </div>`;
 }
@@ -191,8 +231,20 @@ function initPreview() {
 }
 function keywordHelp(id) {
   const c = CARDS[id];
-  if (!c.kw || !c.kw.length) return '';
-  return `<div class="kw-help">${c.kw.map(k => `<div><b>${KEYWORDS[k].icon} ${KEYWORDS[k].name}:</b> ${KEYWORDS[k].desc}</div>`).join('')}</div>`;
+  const kws = (c.kw || []).map(k => `<div><b>${KEYWORDS[k].icon} ${KEYWORDS[k].name}:</b> ${KEYWORDS[k].desc}</div>`).join('');
+  // Las cartas reales llevan impreso el texto del JCC: aquí van las reglas del juego
+  if (c.real) {
+    const stats = c.kind === 'pokemon' ? ` · ${c.support ? 'Apoyo' : c.atk + ' ATK'} · ${c.def} PS` : '';
+    const costTxt = c.kind !== 'energia' ? `<span class="tcg-cost">${costPips(c)}</span>` : '';
+    return `<div class="kw-help game-help">
+      <div class="gh-head"><b>${c.name}</b>${costTxt}</div>
+      <div class="gh-sub">${kindLabel(c)}${stats}${c.rarity ? ' · ' + RARITIES[c.rarity].name : ''}</div>
+      ${c.text || ''}${kws}
+      <div class="gh-src">Carta: ${c.real.set} · ${c.real.num}</div>
+    </div>`;
+  }
+  if (!kws) return '';
+  return `<div class="kw-help">${kws}</div>`;
 }
 function positionPreview(el) {
   const r = el.getBoundingClientRect();

@@ -4,7 +4,9 @@ Juego de cartas para navegador inspirado en la mecánica de *Magic: The Gatherin
 
 Proyecto de fans para uso personal, sin relación con Nintendo, Game Freak, The Pokémon Company ni Wizards of the Coast.
 
-Las ilustraciones son el *official artwork* de cada Pokémon y los sprites de objetos, cargados desde el repositorio [PokeAPI/sprites](https://github.com/PokeAPI/sprites), así que hace falta conexión a internet. Si una imagen no carga, la carta muestra un emoji. Las cartas que aún no tienes aparecen como silueta en la Colección.
+Las cartas Pokémon, de Entrenador y de Energía muestran la **carta real del JCC** correspondiente, sacada de los PDF de `por-serie/` (datos e imágenes de [TCGdex](https://tcgdex.dev)) y guardada en `img/cartas/`. Encima de la carta real se ven los datos del juego: el coste arriba a la derecha y, abajo, ATK, habilidades, rareza y PS. Como el texto impreso es el del JCC, las reglas de la carta en este juego aparecen al pasar el ratón por encima y en el inspector de la Colección. Se eligen ediciones clásicas: Kanto sale de Edición Básica, Jungla y Fósil; Johto de Neo Genesis y HeartGold SoulSilver; los EX de XY Evoluciones; los variocolores de sus versiones shiny reales y las energías de Negro y Blanco. Las MT no existen en el JCC y conservan su diseño propio. Las cartas que aún no tienes aparecen borrosas en la Colección.
+
+Los sprites 3D del tablero y las ilustraciones de las MT se cargan desde [PokeAPI/sprites](https://github.com/PokeAPI/sprites), así que para ellos hace falta conexión a internet.
 
 ## Cómo jugar
 
@@ -79,6 +81,7 @@ index.html
 css/styles.css
 js/cards.js          datos: tipos, rarezas, 210 cartas, nº de Pokédex, mazos iniciales, sobres
 js/pokedex.js        descripción breve de cada Pokémon
+js/real-cards.js     carta real del JCC de cada carta (colección y número)
 js/state.js          guardado, puntos, colección, mazo, misiones y logros
 js/sfx.js            efectos de sonido (Web Audio)
 js/engine.js         reglas: turnos, energía, efectos, combate
@@ -86,6 +89,8 @@ js/ai.js             IA del rival y generación de mazos rivales
 js/icons.js          iconos SVG de la interfaz y símbolos de tipo
 js/card-art.js      ilustraciones SVG de objetos, discos MT, nombres de ataque y debilidades
 js/ui-*.js, main.js  interfaz
+img/cartas/          imágenes de las cartas reales (extraídas de por-serie/)
+por-serie/           PDF con todas las cartas del JCC por serie
 ```
 
 ## Interfaz y accesibilidad

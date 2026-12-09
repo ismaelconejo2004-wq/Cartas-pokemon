@@ -1825,3 +1825,62 @@ body.is-fullscreen { background-attachment: fixed; }
 .g-board.is-25d .field3d, .g-board.is-25d .formation, .g-board.is-25d .bench-grid, .g-board.is-25d .slot { pointer-events: none; }
 .g-board.is-25d .creature { pointer-events: auto; transform: translateZ(1px); }
 .g-board.is-25d .creature.tapped { transform: translateZ(1px) rotateZ(7deg); }
+
+/* =========================================================
+   Cartas reales del JCC (imágenes de por-serie/)
+   La imagen ocupa toda la carta; encima, los datos del juego:
+   coste arriba a la derecha; ATK, habilidades, rareza y PS abajo.
+   ========================================================= */
+.card.real { padding: 0; background: #111; border-radius: .7em; }
+.card.real .real-img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; border-radius: inherit; display: block;
+}
+.card.real .holo { border-radius: inherit; z-index: 1; }
+.card.real.rar-RH .holo, .card.real.rar-UR .holo, .card.real.rar-SR .holo { opacity: .55; }
+.card.real .real-cost {
+  position: absolute; right: .35em; top: 2.3em; z-index: 3;
+  display: flex; flex-direction: column; gap: .1em;
+  padding: .2em; border-radius: .9em; background: #000a; box-shadow: 0 .1em .3em #0008;
+}
+.card.real .real-cost .tcg-cost { display: flex; flex-direction: column; gap: .12em; }
+.card.real .real-cost .pip { margin: 0; font-size: 1em; }
+.card.real .shiny-badge { position: absolute; left: .35em; top: 2.3em; right: auto; z-index: 3; font-size: 1.4em; }
+.card.real .real-bar {
+  position: absolute; left: .3em; right: .3em; bottom: .95em; z-index: 3;
+  display: flex; align-items: center; gap: .3em;
+  padding: .25em .3em; border-radius: .6em; background: #000c; box-shadow: 0 .1em .4em #000a;
+  color: #fff; font-size: 1.1em;
+}
+.card.real .real-bar.slim { justify-content: space-between; font-weight: 800; font-size: .95em; padding: .15em .6em; bottom: .5em; }
+.card.real .real-kind { letter-spacing: .05em; text-transform: uppercase; font-size: .8em; }
+.card.real .real-kw { flex: 1; display: flex; justify-content: center; align-items: center; gap: .15em; font-size: 1.05em; min-width: 0; overflow: hidden; }
+.card.real .real-ex { background: #4a148c; color: #fff; border-radius: .3em; padding: 0 .3em; font-size: .75em; }
+.card.real .real-rar { color: #ffd54a; font-size: .9em; text-shadow: 0 0 .3em #000; }
+.card.real .st {
+  width: auto; height: auto; border-radius: .5em; border: 0; flex-shrink: 0;
+  font-size: 1.1em; padding: .02em .4em; display: inline-flex; gap: .15em;
+}
+.card.real .st-atk { background: linear-gradient(180deg, #ef5350, #b71c1c); }
+.card.real .st-atk.support { background: linear-gradient(180deg, #90a4ae, #455a64); }
+.card.real .st-hp { background: linear-gradient(180deg, #66bb6a, #1b5e20); }
+.card.real .st-hp.hurt { background: linear-gradient(180deg, #ffa726, #c62828); }
+.card.real .hp-bar { position: absolute; left: .5em; right: .5em; bottom: .3em; height: .5em; z-index: 3; }
+.card.real.size-sm .real-bar { font-size: 1.5em; bottom: .7em; left: .15em; right: .15em; padding: .15em; }
+.card.real.size-sm .real-kw, .card.real.size-sm .real-rar { display: none; }
+.card.real.size-sm .real-bar { justify-content: space-between; }
+.card.real.size-sm .st small { display: none; }
+.card.real.size-sm .hp-bar { height: .7em; }
+.card.real.size-sm .real-cost, .card.real.size-sm .real-bar.slim { display: none; }
+.card.real.size-xs .real-cost, .card.real.size-xs .real-bar, .card.real.size-xs .hp-bar { display: none; }
+.card.real:not(.size-sm) .hp-bar { display: none; }
+.card.real.locked .real-img { filter: blur(.35em) brightness(.45); transform: scale(1.04); }
+.card.real.locked .real-bar, .card.real.locked .real-cost { visibility: hidden; }
+
+/* Reglas del juego junto a la carta ampliada */
+.game-help .gh-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; }
+.game-help .gh-head .tcg-cost { display: flex; font-size: 11px; }
+.game-help .gh-sub { opacity: .8; margin: 2px 0 6px; }
+.game-help .ab { margin-bottom: 4px; }
+.game-help .ab-tag { color: #1a1a1a; }
+.game-help .gh-src { margin-top: 6px; opacity: .6; font-size: 11px; }
