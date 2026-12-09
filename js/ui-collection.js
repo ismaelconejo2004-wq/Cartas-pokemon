@@ -67,11 +67,16 @@ function fillCollectionGrid() {
   if (count) count.textContent = `${list.length} ${list.length === 1 ? 'carta' : 'cartas'}`;
   grid.innerHTML = list.map(c => {
     const n = State.owned(c.id);
-    return `<div class="coll-item ${n ? '' : 'missing'}">
+    return `<div class="coll-item ${n ? '' : 'missing'}" data-inspect="${c.id}" role="button" tabindex="0" aria-label="Ver ${n ? c.name : 'carta sin descubrir'} en grande">
       ${renderCard(c.id, { size: 'md', locked: !n })}
       <div class="coll-count">${n ? '×' + n : `${icon('lock')} ${RARITIES[c.rarity].name}`}</div>
     </div>`;
   }).join('') || emptyState('search', 'No hay cartas con esos filtros', 'Prueba con otra búsqueda o quita algún filtro.', '<button class="btn" data-clear-filters>Quitar filtros</button>');
+  $$('[data-inspect]', grid).forEach(el => {
+    const open = () => inspectCard(el.dataset.inspect, !State.owned(el.dataset.inspect), el);
+    el.onclick = open;
+    el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+  });
   const clear = $('[data-clear-filters]', grid);
   if (clear) clear.onclick = () => { Object.assign(CollFilters, { set: '', type: '', rarity: '', owned: 'all', q: '' }); App.show('coleccion'); };
 }
@@ -224,4 +229,102 @@ function autoEnergy() {
   });
   State.save();
   toast(`Energía ajustada: ${totalEnergy} cartas.`, 'good');
+}
+
+/* ---------------- Inspector de cartas ----------------
+   La carta se abre en grande. Arrastra para girarla en 3D (el brillo
+   holográfico sigue el giro) y pulsa «Girar» o haz doble clic para darle
+   la vuelta y ver el dorso. */
+function inspectCard(id, locked, fromEl) {
+  const old = document.getElementById('inspector');
+  if (old) old.remove();
+  const c = CARDS[id];
+  const ov = document.createElement('div');
+  ov.id = 'inspector';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.setAttribute('aria-label', locked ? 'Carta sin descubrir' : c.name);
+  ov.innerHTML = `
+    <div class="insp-stage">
+      <div class="insp-card" tabindex="-1">
+        <div class="insp-face front">${renderCard(id, { size: 'lg', locked, cls: 'no-preview' })}<div class="insp-glare"></div></div>
+        <div class="insp-face back">${renderCard(id, { size: 'lg', hidden: true, cls: 'no-preview' })}</div>
+      </div>
+    </div>
+    <div class="insp-side">
+      ${locked ? `<p class="muted">Aún no tienes esta carta. Consíguela en los sobres (${RARITIES[c.rarity].name}).</p>` : (keywordHelp(id) || '')}
+      <p class="insp-hint">Arrastra para girarla · doble clic para darle la vuelta · Esc para cerrar</p>
+      <div class="insp-actions">
+        <button type="button" class="btn" data-insp="flip">${icon('refresh')} Girar</button>
+        <button type="button" class="btn" data-insp="reset">Centrar</button>
+        <button type="button" class="btn primary" data-insp="close">Cerrar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  if (typeof previewEl !== 'undefined' && previewEl) previewEl.classList.remove('show');
+  Sfx.play('card');
+  const card = ov.querySelector('.insp-card');
+  let rx = 0, ry = 0, flipped = false, drag = null;
+  const apply = smooth => {
+    card.classList.toggle('smooth', !!smooth);
+    card.style.transform = `rotateX(${rx}deg) rotateY(${ry + (flipped ? 180 : 0)}deg)`;
+    const gx = 50 + Math.max(-50, Math.min(50, ry)), gy = 50 - Math.max(-50, Math.min(50, rx));
+    card.style.setProperty('--gx', gx + '%');
+    card.style.setProperty('--gy', gy + '%');
+  };
+  const onKey = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest('button')) { e.preventDefault(); flip(); }
+    else if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      if (e.key === 'ArrowLeft') ry -= 15;
+      if (e.key === 'ArrowRight') ry += 15;
+      if (e.key === 'ArrowUp') rx = Math.min(60, rx + 15);
+      if (e.key === 'ArrowDown') rx = Math.max(-60, rx - 15);
+      apply(true);
+    }
+  };
+  function close() {
+    ov.classList.add('out');
+    document.removeEventListener('keydown', onKey, true);
+    setTimeout(() => ov.remove(), 200);
+    if (fromEl && fromEl.focus) fromEl.focus({ preventScroll: true });
+  }
+  function flip() { flipped = !flipped; Sfx.play('card'); apply(true); }
+  document.addEventListener('keydown', onKey, true);
+  card.addEventListener('pointerdown', e => {
+    drag = { x: e.clientX, y: e.clientY, rx, ry };
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener('pointermove', e => {
+    if (!drag) return;
+    ry = drag.ry + (e.clientX - drag.x) * 0.6;
+    rx = Math.max(-60, Math.min(60, drag.rx - (e.clientY - drag.y) * 0.4));
+    apply(false);
+  });
+  const end = () => {
+    if (!drag) return;
+    drag = null;
+    // al soltar se queda del lado que más se ve, con una ligera inclinación
+    const turns = Math.round(ry / 180);
+    if (Math.abs(turns) % 2 === 1) flipped = !flipped;
+    ry = Math.max(-25, Math.min(25, ry - turns * 180));
+    rx = Math.max(-25, Math.min(25, rx));
+    apply(true);
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  card.addEventListener('dblclick', flip);
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-insp]');
+    if (b) {
+      if (b.dataset.insp === 'flip') flip();
+      else if (b.dataset.insp === 'reset') { rx = 0; ry = 0; flipped = false; apply(true); }
+      else close();
+      return;
+    }
+    if (!e.target.closest('.insp-card, .insp-side')) close();
+  });
+  apply(false);
+  requestAnimationFrame(() => { ov.classList.add('show'); card.focus({ preventScroll: true }); });
 }

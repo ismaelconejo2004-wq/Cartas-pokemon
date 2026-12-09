@@ -1751,3 +1751,73 @@ body.is-fullscreen { background-attachment: fixed; }
 @media (prefers-reduced-motion: reduce) { .poke3d { animation: none !important; } }
 .slot-label { z-index: 5; }
 .ko-ghost .card.size-sm { --fs: inherit; font-size: var(--fs); }
+
+/* =========================================================
+   Campo en 2.5D: el tablero se inclina como una mesa y los
+   sprites se quedan de pie sobre sus cartas
+   ========================================================= */
+.field3d { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+.g-board.is-25d { --tilt: 36deg; perspective: 1200px; perspective-origin: 50% 0%; overflow: visible; }
+.g-board.is-25d .field3d {
+  transform: rotateX(var(--tilt)); transform-origin: 50% 100%; transform-style: preserve-3d;
+  margin: -30px 0 0;
+}
+.g-board.is-25d .formation, .g-board.is-25d .bench-grid, .g-board.is-25d .slot, .g-board.is-25d .creature { transform-style: preserve-3d; }
+.g-board.is-25d .creature.tapped { transform: rotateZ(7deg); }
+/* el sprite se levanta perpendicular a la mesa */
+.g-board.is-25d .poke3d-wrap {
+  bottom: calc(var(--fs) * 10);
+  transform: translateX(-50%) rotateX(calc(-1 * var(--tilt))) scale(var(--k, .8));
+}
+.g-board.is-25d .poke3d-shadow { display: none; }
+.g-board.is-25d .poke3d-wrap::before {
+  content: ''; position: absolute; bottom: -4px; left: 50%; width: 80%; min-width: 34px; height: 14px; transform: translateX(-50%);
+  border-radius: 50%; background: radial-gradient(#000b, transparent 70%);
+}
+/* textos de estado y predicción también de pie para leerlos bien */
+.g-board.is-25d .predict, .g-board.is-25d .slot-label { transform: translateX(-50%) rotateX(calc(-1 * var(--tilt))); transform-origin: 50% 100%; }
+.g-board.is-25d .slot { --k: .8; }
+.g-board.is-25d .active-slot { --k: 1.1; }
+.g-board.is-25d .formation.foe { background: linear-gradient(180deg, #ef444414, #ef444426); }
+.g-board.is-25d .formation.me { background: linear-gradient(180deg, #3b82f626, #3b82f612); }
+.g-board.is-25d .field3d { background: radial-gradient(ellipse at 50% 50%, #ffffff0c, transparent 70%); border-radius: var(--r-lg); }
+
+/* =========================================================
+   Inspector de cartas (colección)
+   ========================================================= */
+.coll-item[data-inspect] { cursor: zoom-in; }
+#inspector {
+  --ifs: min(24px, calc((100vh - 150px) / 25), calc(88vw / 18));
+  position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; gap: 36px; padding: 20px;
+  background: radial-gradient(circle at 40% 45%, #1e2a5acc, #050814f2 70%); backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity .2s;
+}
+#inspector.show { opacity: 1; }
+#inspector.out { opacity: 0; }
+.insp-stage { perspective: 1400px; }
+.insp-card {
+  position: relative; width: calc(18 * var(--ifs)); height: calc(25 * var(--ifs));
+  transform-style: preserve-3d; cursor: grab; touch-action: none; outline: none;
+  transform: scale(.6); transition: none;
+}
+#inspector.show .insp-card { animation: inspIn .35s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes inspIn { from { scale: .5; opacity: 0; } }
+.insp-card:active { cursor: grabbing; }
+.insp-card.smooth { transition: transform .5s cubic-bezier(.2, .8, .3, 1.1); }
+.insp-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: calc(.85 * var(--ifs)); }
+.insp-face.back { transform: rotateY(180deg); }
+.insp-face .card.size-lg { --fs: var(--ifs); font-size: var(--ifs); width: 100%; height: 100%; box-shadow: 0 30px 60px #000c; }
+.insp-face .card.tilting { transform: none; }
+.insp-glare {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: overlay;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), #ffffffaa, transparent 45%);
+}
+.insp-side { max-width: 300px; display: flex; flex-direction: column; gap: 12px; color: var(--text); }
+.insp-side .kw-help { position: static; }
+.insp-hint { font-size: 13px; color: var(--muted); }
+.insp-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  #inspector { --ifs: min(22px, calc((100vh - 230px) / 25), calc(90vw / 18)); flex-direction: column; gap: 14px; }
+  .insp-side { max-width: 92vw; align-items: center; text-align: center; }
+  .insp-side .kw-help { display: none; }
+}

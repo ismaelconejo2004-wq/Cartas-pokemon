@@ -55,7 +55,11 @@ Botón junto al altavoz en la barra superior o tecla <kbd>F</kbd> (y <kbd>Esc</k
 
 ### Sprites 3D en el tablero
 
-Cada Pokémon en juego muestra su sprite animado en 3D (de Pokémon Showdown, vía PokeAPI) sobre su carta: los tuyos de espaldas y los del rival de frente. Salen de la Poké Ball con un destello al entrar, embisten al atacar, parpadean en rojo al recibir daño, se vuelven una silueta brillante al evolucionar y se hunden al ser debilitados. Se activan o desactivan con el botón del cubo en la barra superior o la tecla <kbd>S</kbd>.
+Cada Pokémon en juego muestra su sprite animado en 3D (de Pokémon Showdown, vía PokeAPI) sobre su carta: los tuyos de espaldas y los del rival de frente. Salen de la Poké Ball con un destello al entrar, embisten al atacar, parpadean en rojo al recibir daño, se vuelven una silueta brillante al evolucionar y se hunden al ser debilitados. Con los sprites activados el campo se ve en 2.5D: el tablero se inclina como una mesa vista desde el lado del jugador y cada sprite se queda de pie sobre su carta, con su sombra. Las cartas siguen mostrando su ATK y PS, y al pasar el ratón por encima se ven en grande. Se activan o desactivan con el botón del cubo en la barra superior o la tecla <kbd>S</kbd> (sin ellos el tablero vuelve a la vista cenital).
+
+### Inspector de cartas
+
+En la Colección, al pulsar una carta se abre en grande. Arrastra con el ratón o el dedo para girarla en 3D (el brillo se mueve con el giro), pulsa «Girar» o haz doble clic para ver el dorso, «Centrar» para dejarla recta y <kbd>Esc</kbd> o clic fuera para cerrar. Con teclado: flechas para girarla y <kbd>Espacio</kbd> para darle la vuelta.
 
 ### Mejoras temporales de PS
 

@@ -316,10 +316,12 @@ function renderGame(root) {
   root.innerHTML = `
   <div class="game ${mode ? 'mode-' + mode : ''}">
     <div class="g-foe">${playerPanel(foe, 1)}</div>
-    <div class="g-board">
-      ${formation(foe, 1)}
-      <div class="vs-line" aria-hidden="true"><span>VS</span></div>
-      ${formation(me, 0)}
+    <div class="g-board ${Sprites3D.on ? 'is-25d' : ''}">
+      <div class="field3d">
+        ${formation(foe, 1)}
+        <div class="vs-line" aria-hidden="true"><span>VS</span></div>
+        ${formation(me, 0)}
+      </div>
     </div>
     <div class="g-action action-panel">
       <div class="phase">${phase}</div>
