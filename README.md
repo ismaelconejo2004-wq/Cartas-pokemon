@@ -49,6 +49,10 @@ Al abrir un sobre: tiembla, se rasga, las cartas salen volando y las raras brill
 
 Efectos sintetizados con Web Audio (sin archivos): jugar cartas, energía, golpes, K.O., curación, moneda, sobres, victoria y derrota. Botón de altavoz en la barra superior o tecla <kbd>M</kbd> para silenciar.
 
+### Pantalla completa
+
+Botón junto al altavoz en la barra superior o tecla <kbd>F</kbd> (y <kbd>Esc</kbd> para salir). Se oculta en navegadores que no la permiten, como Safari en iPhone.
+
 ● Común · ◆ Poco común · ★ Rara · ★ Rara Holo · ★★ Ultra Rara (EX y legendarios) · ✦ Rara Secreta (Mew, Mewtwo, Lugia, Ho-Oh, variocolores…)
 
 | Sobre | Coste | Contenido |

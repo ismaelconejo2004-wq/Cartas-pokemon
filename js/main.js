@@ -15,9 +15,12 @@ const App = {
     App.updateHeader();
     Sfx.updateButton();
     $('#sound-toggle').onclick = () => Sfx.toggle();
-    // M: silenciar / activar el sonido (fuera de campos de texto)
+    Fullscreen.init();
+    // M: silenciar / activar el sonido · F: pantalla completa (fuera de campos de texto)
     document.addEventListener('keydown', e => {
-      if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target.matches && e.target.matches('input, textarea, select'))) Sfx.toggle();
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target.matches && e.target.matches('input, textarea, select'))) return;
+      if (e.key === 'm' || e.key === 'M') Sfx.toggle();
+      else if (e.key === 'f' || e.key === 'F') Fullscreen.toggle();
     });
     App.show('inicio');
   },
@@ -316,5 +319,40 @@ function renderMissions(root) {
     renderMissions(root);
   });
 }
+
+/* ---------------- Pantalla completa ---------------- */
+const Fullscreen = {
+  supported() {
+    const d = document.documentElement;
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(d.requestFullscreen || d.webkitRequestFullscreen);
+  },
+  active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  toggle() {
+    if (!Fullscreen.supported()) { toast('Tu navegador no permite pantalla completa.', 'warn'); return; }
+    const d = document.documentElement;
+    const req = Fullscreen.active()
+      ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+      : (d.requestFullscreen || d.webkitRequestFullscreen).call(d, { navigationUI: 'hide' });
+    if (req && req.catch) req.catch(() => toast('No se pudo cambiar a pantalla completa.', 'warn'));
+  },
+  update() {
+    const b = $('#fullscreen-toggle');
+    if (!b) return;
+    const on = Fullscreen.active();
+    b.innerHTML = icon(on ? 'minimize' : 'maximize');
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', on ? 'Salir de pantalla completa' : 'Pantalla completa');
+    b.title = (on ? 'Salir de pantalla completa' : 'Pantalla completa') + ' (F)';
+    document.body.classList.toggle('is-fullscreen', on);
+  },
+  init() {
+    const b = $('#fullscreen-toggle');
+    if (!b) return;
+    if (!Fullscreen.supported()) { b.hidden = true; return; }
+    b.onclick = () => Fullscreen.toggle();
+    ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, Fullscreen.update));
+    Fullscreen.update();
+  },
+};
 
 document.addEventListener('DOMContentLoaded', () => App.init());

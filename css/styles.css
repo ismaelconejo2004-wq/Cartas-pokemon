@@ -1472,3 +1472,17 @@ details[open] > summary::after { transform: rotate(-135deg) !important; }
 #sound-toggle { margin-left: 8px; }
 #sound-toggle .ic { width: 18px; height: 18px; }
 @media (max-width: 760px) { .pack-rays { width: 360px; height: 360px; } }
+#fullscreen-toggle { margin-left: 8px; }
+#fullscreen-toggle .ic { width: 18px; height: 18px; }
+#fullscreen-toggle + #sound-toggle { margin-left: 4px; }
+/* en pantalla completa no hay barra del navegador: se aprovecha el alto para el tablero */
+body.is-fullscreen { background-attachment: fixed; }
+@media (max-width: 760px) {
+  #fullscreen-toggle, #sound-toggle { padding: 6px; margin-left: 4px; }
+  #fullscreen-toggle + #sound-toggle { margin-left: 2px; }
+}
+@media (max-width: 430px) {
+  .logo-text { font-size: 13px; line-height: 1.1; }
+  .logo-text b { display: block; }
+  #points .pts { padding: 5px 10px 5px 7px; font-size: 14px; }
+}

@@ -779,7 +779,7 @@ function showGuide(onClose) {
       <h3>El tablero</h3>
       <p class="small">Tienes <b>7 casillas</b>: arriba, la <b>casilla de ataque</b>; debajo, <b>6 de banquillo</b> (2 filas de 3) donde esperan tus Pokémon. Si tu casilla de ataque queda vacía, elige gratis un Pokémon del banquillo para ocuparla. Una vez por turno puedes <b>cambiar</b> de atacante pagando ${RETREAT_COST} energía.</p>
       <p class="small">Para dañar al rival primero hay que <b>derribar su atacante</b>. Atacar no te hace daño: un Pokémon solo recibe daño cuando le atacan. Si el atacante rival cae, solo el <b>daño sobrante</b> (lo que excede sus PS) va a la vida del rival. Si el rival no tiene atacante, le golpeas directamente con todo tu ATK. Antes de atacar verás si <b>Resiste</b> o <b>Caerá</b>, el daño sobrante y <b>×2</b> si hay debilidad.</p>
-      <p class="small muted">Atajos: <kbd>Espacio</kbd> acción principal · <kbd>Esc</kbd> cancelar · <kbd>?</kbd> esta ayuda · <kbd>M</kbd> sonido · <kbd>Tab</kbd> recorre tus cartas.</p>
+      <p class="small muted">Atajos: <kbd>Espacio</kbd> acción principal · <kbd>Esc</kbd> cancelar · <kbd>?</kbd> esta ayuda · <kbd>M</kbd> sonido · <kbd>F</kbd> pantalla completa · <kbd>Tab</kbd> recorre tus cartas.</p>
       <div class="row-btns"><button class="btn primary" data-close>¡A jugar!</button></div>
     </div>`, { cls: 'wide', dismissable: false });
   $('[data-close]', m).onclick = () => { closeModal(); if (onClose) onClose(); };
