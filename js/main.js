@@ -200,14 +200,14 @@ function rulesHTML() {
         <div class="rules-grid">
           <div>
             <h4>Objetivo</h4>
-            <p>Cada entrenador empieza con <b>20 PV</b> y 7 cartas. Ganas si los PV del rival llegan a 0, o si tiene que robar con el mazo vacío.</p>
+            <p>Cada entrenador empieza con <b>${START_LIFE} PV</b> y 7 cartas. Ganas si los PV del rival llegan a 0, o si tiene que robar con el mazo vacío.</p>
             <h4>Antes de empezar</h4>
-            <p>Se lanza una <b>moneda</b>: si aciertas cara o cruz, empiezas tú. Luego, en el <b>turno 0</b>, los dos colocáis gratis hasta 3 Pokémon básicos (el primero va a la casilla de ataque). Quien empieza no roba ni ataca en su primer turno.</p>
+            <p>Se lanza una <b>moneda</b>: si aciertas cara o cruz, empiezas tú. Luego, en el <b>turno 0</b>, los dos colocáis gratis hasta 3 Pokémon básicos (el primero va a la casilla de ataque). Quien empieza no puede atacar en su primer turno.</p>
             <h4>Tu turno</h4>
             <ol>
               <li>Enderezas tus cartas y robas 1 carta.</li>
               <li><b>Fase principal:</b> juega 1 Energía por turno y cartas pagando su coste.</li>
-              <li><b>Ataque:</b> tu Pokémon de la casilla de ataque golpea al atacante rival (1 vez por turno). Si lo derrota, también resta su ATK a los PV del rival.</li>
+              <li><b>Ataque:</b> tu Pokémon de la casilla de ataque golpea al atacante rival (1 vez por turno), que no devuelve el golpe. Si lo derrota, el <b>daño sobrante</b> va a los PV del rival.</li>
               <li>Puedes seguir jugando cartas y terminar el turno. El daño de los Pokémon <b>no se cura</b> solo.</li>
             </ol>
             <h4>El tablero</h4>

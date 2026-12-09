@@ -3,7 +3,7 @@
    Motor de reglas del duelo
    ========================================================= */
 
-const START_LIFE = 20;
+const START_LIFE = 15;
 const HAND_LIMIT = 7;
 const BENCH_SIZE = 6;     // casillas de preparación
 const RETREAT_COST = 1;   // energía para cambiar de atacante
@@ -98,7 +98,7 @@ function beginGame(g, first) {
   g.first = first;
   g.active = first;
   g.phase = 'main';
-  log(g, `Empieza ${first === 0 ? 'tú' : g.players[1].name}. Quien empieza no roba ni ataca en su primer turno.`);
+  log(g, `Empieza ${first === 0 ? 'tú' : g.players[1].name}. Quien empieza no puede atacar en su primer turno.`);
   startTurn(g);
 }
 
@@ -171,9 +171,14 @@ function hpLeft(g, c) { return getDef(g, c) - c.damage; }
 function isWeak(attackerCard, defenderCard) {
   return (STRONG[attackerCard.type] || []).includes(defenderCard.type);
 }
+// Daño de un ataque: ATK (+1 con Primer golpe), ×2 por debilidad, −1 contra Volar (salvo Volar/Alcance)
 function combatDamage(g, src, tgt) {
-  const base = getAtk(g, src);
-  return isWeak(CARDS[src.id], CARDS[tgt.id]) ? base * 2 : base;
+  let n = getAtk(g, src);
+  if (n <= 0) return 0;
+  if (hasKw(src, 'primerGolpe')) n += 1;
+  if (isWeak(CARDS[src.id], CARDS[tgt.id])) n *= 2;
+  if (hasKw(tgt, 'volar') && !hasKw(src, 'volar') && !hasKw(src, 'alcance')) n = Math.max(1, n - 1);
+  return n;
 }
 
 /* ---------------- Energía ---------------- */
@@ -420,12 +425,12 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
         log(g, `${srcCard.name} derrota a ${CARDS[tc.id].name}.`, 'dmg');
         break;
       case 'freeze':
-        tc.tapped = true; tc.frozen = true;
+        tc.frozen = true;
         fx(g, { t: 'freeze', uid: tc.uid });
         log(g, `${CARDS[tc.id].name} queda congelado ❄️.`);
         break;
       case 'tap':
-        tc.tapped = true;
+        tc.asleep = true;
         fx(g, { t: 'sleep', uid: tc.uid });
         log(g, `${CARDS[tc.id].name} se duerme 💤.`);
         break;
@@ -484,12 +489,12 @@ function resolveEffects(g, pIdx, effects, target, srcCard) {
         log(g, `${srcCard.name} inflige ${e.n} de daño a ${opp(pIdx) === 0 ? 'ti' : foe.name}.`, 'dmg');
         break;
       case 'tapEnemies':
-        foe.board.forEach(c => { c.tapped = true; fx(g, { t: 'sleep', uid: c.uid }); });
+        foe.board.forEach(c => { c.asleep = true; fx(g, { t: 'sleep', uid: c.uid }); });
         log(g, 'Todos los Pokémon rivales se duermen 💤.');
         break;
       case 'tapRandomEnemy': {
-        const awake = shuffle(foe.board.filter(c => !c.tapped)).slice(0, e.n);
-        awake.forEach(c => { c.tapped = true; fx(g, { t: 'sleep', uid: c.uid }); });
+        const awake = shuffle(foe.board.filter(c => !c.asleep && !c.frozen)).slice(0, e.n);
+        awake.forEach(c => { c.asleep = true; fx(g, { t: 'sleep', uid: c.uid }); });
         if (awake.length) log(g, `${awake.map(c => CARDS[c.id].name).join(' y ')} se duerme${awake.length > 1 ? 'n' : ''} 💤.`);
         break;
       }
@@ -570,12 +575,13 @@ function startTurn(g) {
   g.phase = 'main';
   pl.energies.forEach(e => { e.tapped = false; });
   pl.board.forEach(c => {
-    if (c.frozen) { c.frozen = false; c.tapped = true; } else c.tapped = false;
+    c.tapped = !!(c.frozen || c.asleep);
+    c.asleep = false;
     c.sick = false;
   });
   log(g, `— Turno ${g.turn}: ${g.active === 0 ? 'tu turno' : pl.name} —`, 'turn');
   fx(g, { t: 'turn', idx: g.active });
-  if (g.turn > 1) drawCards(g, g.active, 1);
+  drawCards(g, g.active, 1);
   runPassives(g, 'startTurn');
   checkState(g);
 }
@@ -600,6 +606,7 @@ function endTurn(g) {
   if (g.winner !== null) return;
   // el daño se mantiene entre turnos; solo caducan las mejoras temporales
   for (const p of g.players) p.board.forEach(c => { c.tAtk = 0; c.tDef = 0; });
+  pl.board.forEach(c => { c.frozen = false; }); // el hielo dura el turno de su dueño
   while (pl.hand.length > HAND_LIMIT) {
     // descarta la carta más cara
     pl.hand.sort((a, b) => costTotal(CARDS[a.id].cost) - costTotal(CARDS[b.id].cost));
@@ -657,12 +664,6 @@ function retreat(g, pIdx, uid) {
 function canAttack(g, c) {
   return !isSupport(c) && !c.tapped && !c.sick && getAtk(g, c) > 0;
 }
-// ¿Puede el defensor devolver el golpe? (dormido/congelado no; contra Volar hace falta Volar o Alcance)
-function canCounter(g, def, att) {
-  if (def.tapped || getAtk(g, def) <= 0) return false;
-  if (hasKw(att, 'volar') && !hasKw(def, 'volar') && !hasKw(def, 'alcance')) return false;
-  return true;
-}
 // Quien empieza la partida no puede atacar en su primer turno (turno 1)
 function firstTurnLock(g) { return g.turn === 1; }
 function canAttackNow(g, pIdx) {
@@ -670,14 +671,6 @@ function canAttackNow(g, pIdx) {
   return isMyMain(g, pIdx) && !firstTurnLock(g) && !g.attacked && !!a && canAttack(g, a);
 }
 
-// Quién golpea primero: Primer golpe (atacando o defendiendo) y Vigilancia (solo defendiendo)
-function strikeOrder(att, def) {
-  const aFirst = hasKw(att, 'primerGolpe');
-  const dFirst = hasKw(def, 'primerGolpe') || hasKw(def, 'vigilancia');
-  if (aFirst && !dFirst) return 'att';
-  if (dFirst && !aFirst) return 'def';
-  return 'both';
-}
 
 // El atacante del jugador activo ataca. Devuelve un resumen para la interfaz.
 function attack(g) {
@@ -702,57 +695,44 @@ function attack(g) {
     return result;
   }
 
+  // El defensor no devuelve el golpe: un Pokémon solo recibe daño cuando le atacan
   log(g, `${atkName} ataca a ${CARDS[d.id].name}.`, 'attack');
-  const counter = canCounter(g, d, a);
-  const order = strikeOrder(a, d);
   const hpBefore = hpLeft(g, d);
-  let dealt = 0;
-  const hit = (src, tgt) => {
-    const n = combatDamage(g, src, tgt);
-    if (n <= 0) return 0;
-    damageCreature(g, tgt, n);
-    if (hasKw(src, 'veneno')) tgt.dead = true;
-    log(g, `${CARDS[src.id].name} inflige ${n} a ${CARDS[tgt.id].name}${isWeak(CARDS[src.id], CARDS[tgt.id]) ? ' (¡debilidad ×2!)' : ''}.`, 'dmg');
-    if (hasKw(src, 'drenaje')) gainLife(g, src.owner, n);
-    return n;
-  };
-  const dies = c => c.dead || c.damage >= getDef(g, c);
-
-  if (order === 'att') {
-    dealt = hit(a, d);
-    if (counter && !dies(d)) hit(d, a);
-  } else if (order === 'def') {
-    if (counter) hit(d, a);
-    if (!dies(a)) dealt = hit(a, d);
-  } else {
-    dealt = hit(a, d);
-    if (counter) hit(d, a);
+  const dealt = combatDamage(g, a, d);
+  if (dealt > 0) {
+    damageCreature(g, d, dealt);
+    if (hasKw(a, 'veneno')) d.dead = true;
+    log(g, `${atkName} inflige ${dealt} a ${CARDS[d.id].name}${isWeak(CARDS[a.id], CARDS[d.id]) ? ' (¡debilidad ×2!)' : ''}.`, 'dmg');
+    if (hasKw(a, 'drenaje')) gainLife(g, atkIdx, dealt);
   }
-  if (!counter && getAtk(g, d) > 0 && !d.tapped && !dies(d)) log(g, `${CARDS[d.id].name} no puede devolver el golpe a un Pokémon con Volar.`);
-
-  result.ko = dies(d);
-  result.attDied = dies(a);
-  // Regla principal: si cae el atacante rival, el nuestro golpea también al entrenador
+  result.ko = d.dead || d.damage >= getDef(g, d);
+  // Si cae el atacante rival, solo el daño SOBRANTE pasa a la vida del entrenador
   if (result.ko) {
-    const excess = hasKw(a, 'arrollar') ? Math.max(0, dealt - Math.max(0, hpBefore)) : 0;
-    const n = base + excess;
+    const n = overflowDamage(a, d, dealt, hpBefore);
+    result.overflow = n;
     if (n > 0) {
       damagePlayer(g, defIdx, n, atkIdx);
-      log(g, `¡${CARDS[d.id].name} cae! ${atkName} inflige ${n} a ${foeName}${excess ? ' (arrollar)' : ''}.`, 'big');
+      log(g, `¡${CARDS[d.id].name} cae! El daño sobrante (${n}${hasKw(a, 'arrollar') ? ', arrollar ×2' : ''}) va a ${foeName}.`, 'big');
+    } else {
+      log(g, `¡${CARDS[d.id].name} cae! ${hasKw(d, 'vigilancia') ? 'Vigilancia protege a su entrenador' : 'No sobra daño para el entrenador'}.`, 'big');
     }
   }
   checkState(g);
   return result;
 }
 
-// Predicción del enfrentamiento entre dos Pokémon atacantes (IA e interfaz)
+// Daño que pasa al entrenador al derrotar a su atacante: el sobrante
+// (×2 con Arrollar; 0 si el derrotado tiene Vigilancia)
+function overflowDamage(a, d, dealt, hpBefore) {
+  if (hasKw(d, 'vigilancia')) return 0;
+  const extra = Math.max(0, dealt - Math.max(0, hpBefore));
+  return hasKw(a, 'arrollar') ? extra * 2 : extra;
+}
+
+// Predicción de un ataque de a contra b (IA e interfaz). El atacante nunca recibe daño.
 function simulateFight(g, a, b) {
-  const aDmg = combatDamage(g, a, b);
-  const bDmg = canCounter(g, b, a) ? combatDamage(g, b, a) : 0;
-  const aKills = aDmg > 0 && (aDmg >= hpLeft(g, b) || hasKw(a, 'veneno'));
-  const bKills = bDmg > 0 && (bDmg >= hpLeft(g, a) || hasKw(b, 'veneno'));
-  const order = strikeOrder(a, b);
-  if (order === 'att') return { blkDies: aKills, attDies: !aKills && bKills };
-  if (order === 'def') return { attDies: bKills, blkDies: !bKills && aKills };
-  return { attDies: bKills, blkDies: aKills };
+  const dmg = combatDamage(g, a, b);
+  const hp = hpLeft(g, b);
+  const kills = dmg > 0 && (dmg >= hp || hasKw(a, 'veneno'));
+  return { attDies: false, blkDies: kills, dmg, overflow: kills ? overflowDamage(a, b, dmg, hp) : 0 };
 }

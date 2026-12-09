@@ -135,8 +135,8 @@ function bestTargetFor(g, pIdx, effect) {
         if (effect.do === 'drain') v += effect.n * 0.5;
         break;
       case 'destroy': if (enemy) v = creatureValue(g, c) + 2; break;
-      case 'freeze': if (enemy) v = c.tapped ? getAtk(g, c) * 0.6 : getAtk(g, c) * 1.3 + 1; break;
-      case 'tap': if (enemy && !c.tapped) v = getAtk(g, c) * 0.8 + 0.5; break;
+      case 'freeze': if (enemy && !c.frozen) v = getAtk(g, c) * 1.3 + 1 + (c.uid === g.players[c.owner].activeUid ? 2 : 0); break;
+      case 'tap': if (enemy && !c.asleep && !c.frozen) v = getAtk(g, c) * 0.8 + 0.5 + (c.uid === g.players[c.owner].activeUid ? 2 : 0); break;
       case 'bounce': if (enemy) v = creatureValue(g, c) * 0.8 + (c.under.length ? 3 : 0); break;
       case 'buff':
         if (!enemy && c) v = (canAttack(g, c) ? effect.atk * 1.5 : 0) + (effect.def ? 0.5 : 0);
@@ -164,7 +164,7 @@ function untargetedValue(g, pIdx, e) {
       return enemy - own;
     }
     case 'damageEnemyPlayer': return e.n >= foe.life ? 1000 : e.n;
-    case 'tapEnemies': return foe.board.filter(c => !c.tapped).reduce((s, c) => s + getAtk(g, c) * 0.6, 0);
+    case 'tapEnemies': return foe.board.filter(c => !c.asleep && !c.frozen).reduce((s, c) => s + getAtk(g, c) * 0.6, 0);
     case 'buffAll': return me.board.filter(c => canAttack(g, c)).length * e.atk * 1.2;
     case 'countersAll': return me.board.length * (e.atk + e.def) * 1.3;
   }
@@ -249,8 +249,8 @@ function matchupValue(g, c) {
   if (canAttack(g, c)) v += 6;
   if (foeActive) {
     const r = simulateFight(g, c, foeActive);
-    if (r.blkDies && !r.attDies) v += 10;
-    else if (r.attDies && !r.blkDies) v -= 8;
+    if (r.blkDies) v += 10 + r.overflow;
+    else v += r.dmg * 0.5;
     // también cuenta cómo aguanta el contraataque en el turno rival
     const back = simulateFight(g, foeActive, c);
     if (back.blkDies) v -= 5;
@@ -275,14 +275,8 @@ function aiChooseRetreat(g, pIdx) {
 }
 
 function aiShouldAttack(g, pIdx) {
-  if (!canAttackNow(g, pIdx)) return false;
-  const a = getActive(g.players[pIdx]);
-  const d = getActive(g.players[opp(pIdx)]);
-  if (!d) return true;
-  const r = simulateFight(g, a, d);
-  if (r.blkDies) return true;
-  if (!r.attDies) return true; // el daño se acumula: desgasta al rival
-  return g.difficulty === 'facil' && Math.random() < 0.3;
+  // atacar nunca daña al atacante: siempre compensa (el daño se acumula)
+  return canAttackNow(g, pIdx);
 }
 
 // Turno 0: la IA coloca gratis sus mejores Pokémon básicos y elige su atacante

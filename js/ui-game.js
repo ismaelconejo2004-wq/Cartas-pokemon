@@ -125,7 +125,7 @@ function statusOf(g, c) {
   const pl = g.players[c.owner];
   const isActive = pl.activeUid === c.uid;
   if (c.frozen) return ['❄ Congelado', 'frozen'];
-  if (c.tapped) return ['Dormido', 'tired'];
+  if (c.asleep || c.tapped) return ['💤 Dormido', 'tired'];
   if (isActive && c.owner === g.active && g.attacked) return ['Ya atacó', 'tired'];
   if (c.sick && c.owner === g.active && !isSupport(c)) return [icon('hourglass') + ' Recién llegado', 'new'];
   return null;
@@ -154,13 +154,12 @@ function renderGame(root) {
   const canHit = myTurn && !G.busy && !mode && canAttackNow(g, 0);
   if (canHit && foeActive) {
     const r = simulateFight(g, myActive, foeActive);
-    outcome[myActive.uid] = { dies: r.attDies, weak: canCounter(g, foeActive, myActive) && isWeak(CARDS[foeActive.id], CARDS[myActive.id]) };
-    outcome[foeActive.uid] = { dies: r.blkDies, weak: isWeak(CARDS[myActive.id], CARDS[foeActive.id]), bonus: r.blkDies ? getAtk(g, myActive) : 0 };
+    outcome[foeActive.uid] = { dies: r.blkDies, dmg: r.dmg, weak: isWeak(CARDS[myActive.id], CARDS[foeActive.id]), bonus: r.overflow };
   }
 
   const creatureHTML = (c, isActive) => {
     const cls = ['creature', isActive ? 'is-active' : 'is-bench'];
-    if (c.tapped) cls.push('tapped');
+    if (c.tapped || c.asleep) cls.push('tapped');
     if (c.frozen) cls.push('frozen');
     if (isSupport(c)) cls.push('is-support');
     if (targetSet.has(c.uid)) cls.push('targetable');
@@ -169,7 +168,7 @@ function renderGame(root) {
     const st = statusOf(g, c);
     const tags = st ? `<div class="status-line ${st[1]}">${st[0]}</div>` : '';
     const o = outcome[c.uid];
-    const pred = o ? `<div class="predict ${o.dies ? 'dies' : 'lives'}">${o.weak ? '<span class="weak">×2</span>' : ''}${o.dies ? icon('skull') + ' Caerá' : icon('check') + ' Resiste'}${o.bonus ? ` · −${o.bonus} PV al rival` : ''}</div>` : '';
+    const pred = o ? `<div class="predict ${o.dies ? 'dies' : 'lives'}">${o.weak ? '<span class="weak">×2</span>' : ''}${o.dies ? icon('skull') + ' Caerá' : `−${o.dmg} PS · Resiste`}${o.dies ? (o.bonus ? ` · −${o.bonus} PV al rival` : ' · sin daño sobrante') : ''}</div>` : '';
     const evo = c.under.length ? `<div class="evo-stack" title="Evolucionado desde ${c.under.map(i => CARDS[i].name).join(' → ')}">${c.under.map(() => '◆').join('')}</div>` : '';
     const interactive = targetSet.has(c.uid) || pickable.has(c.uid);
     return `<div class="${cls.join(' ')}" data-creature="${c.uid}" ${interactive ? `role="button" tabindex="0" aria-label="${CARDS[c.id].name}, ${atk} ATK, ${def - c.damage} PS"` : ''}>
@@ -301,7 +300,7 @@ function renderGame(root) {
       else if (!myActive && !me.board.length) prompt = 'Juega un Pokémon: irá directo a tu casilla de ataque.';
       else if (anyCast) prompt = 'Juega las cartas que brillan en <span class="green">verde</span>. Los Pokémon nuevos van al banquillo.';
       else if (firstTurnLock(g) && myActive) prompt = 'Primer turno: quien empieza <b>no puede atacar</b>. Prepara tu banquillo y pulsa <b>Terminar turno</b>.';
-      else if (canAttackNow(g, 0)) prompt = foeActive ? `Ataca a <b>${CARDS[foeActive.id].name}</b>: si cae, ${CARDS[myActive.id].name} también golpea al rival.` : '¡El rival no tiene atacante! Tu ataque le dará directamente.';
+      else if (canAttackNow(g, 0)) prompt = foeActive ? `Ataca a <b>${CARDS[foeActive.id].name}</b>: no te devuelve el golpe y, si cae, el daño sobrante va a la vida del rival.` : '¡El rival no tiene atacante! Tu ataque le dará directamente.';
       else prompt = 'No puedes hacer nada más: pulsa <b>Terminar turno</b>.';
       const idle = !anyCast && !promoting;
       const atk = canAttackNow(g, 0);
@@ -745,12 +744,12 @@ function showGuide(onClose) {
         <div class="guide-card">
           <div class="g-icon">${icon('target')}</div>
           <b>Objetivo</b>
-          <p>Baja los <b>20 PV</b> del rival a 0 atacándole con tus Pokémon.</p>
+          <p>Baja los <b>${START_LIFE} PV</b> del rival a 0 atacándole con tus Pokémon.</p>
         </div>
         <div class="guide-card">
           <div class="g-icon">${icon('zap')}</div>
           <b>0. Moneda y preparación</b>
-          <p>Una <b>moneda</b> decide quién empieza. En el <b>turno 0</b> los dos colocáis gratis hasta ${SETUP_MAX} Pokémon básicos. Quien empieza no roba ni ataca en su primer turno.</p>
+          <p>Una <b>moneda</b> decide quién empieza. En el <b>turno 0</b> los dos colocáis gratis hasta ${SETUP_MAX} Pokémon básicos. Quien empieza no puede atacar en su primer turno.</p>
         </div>
         <div class="guide-card">
           <div class="g-icon">${icon('zap')}</div>
@@ -765,21 +764,21 @@ function showGuide(onClose) {
         <div class="guide-card">
           <div class="g-icon">${icon('swords')}</div>
           <b>3. Ataca</b>
-          <p>Tu Pokémon de la <b>casilla de ataque</b> golpea al atacante rival. Si lo derrota, también hace su ATK a la vida del rival.</p>
+          <p>Tu Pokémon de la <b>casilla de ataque</b> golpea al atacante rival, que no devuelve el golpe. Si lo derrota, el <b>daño sobrante</b> va a la vida del rival.</p>
         </div>
       </div>
       <h3>Cómo leer una carta Pokémon</h3>
       <div class="legend">
-        <div><span class="lg-badge atk">✦ 3 <small>ATK</small></span> <b>ATK</b>: daño que hace al atacar o al devolver el golpe.</div>
+        <div><span class="lg-badge atk">✦ 3 <small>ATK</small></span> <b>ATK</b>: daño que hace al atacar.</div>
         <div><span class="lg-badge hp">♥ 5 <small>PS</small></span> <b>PS</b>: vida. Si acumula ese daño, cae K.O. El daño <b>no se cura</b> solo.</div>
         <div><span class="lg-badge sup"><small>APOYO</small></span> <b>Apoyo</b>: no ataca, pero tiene una habilidad <b>♾️ pasiva</b> siempre activa, también desde el banquillo.</div>
         <div><b>▶ Al jugarlo</b>: efecto que ocurre una vez, al entrar en juego.</div>
         <div><b>⤴ Evolución</b>: se juega encima de su preevolución; la cura y la hace más fuerte.</div>
-        <div><b>💤 Dormido</b>: no devuelve el golpe. <b>❄️ Congelado</b>: tampoco ataca en su próximo turno.</div>
+        <div><b>💤 Dormido</b>: no ataca en su próximo turno. <b>❄️ Congelado</b>: tampoco puede cambiarse.</div>
       </div>
       <h3>El tablero</h3>
       <p class="small">Tienes <b>7 casillas</b>: arriba, la <b>casilla de ataque</b>; debajo, <b>6 de banquillo</b> (2 filas de 3) donde esperan tus Pokémon. Si tu casilla de ataque queda vacía, elige gratis un Pokémon del banquillo para ocuparla. Una vez por turno puedes <b>cambiar</b> de atacante pagando ${RETREAT_COST} energía.</p>
-      <p class="small">Para dañar al rival primero hay que <b>derribar su atacante</b>: al caer, tu atacante también le quita su ATK en PV. Si el rival no tiene atacante, le golpeas directamente. Antes de atacar verás si cada uno <b>Resiste</b> o <b>Caerá</b>, y <b>×2</b> si hay debilidad.</p>
+      <p class="small">Para dañar al rival primero hay que <b>derribar su atacante</b>. Atacar no te hace daño: un Pokémon solo recibe daño cuando le atacan. Si el atacante rival cae, solo el <b>daño sobrante</b> (lo que excede sus PS) va a la vida del rival. Si el rival no tiene atacante, le golpeas directamente con todo tu ATK. Antes de atacar verás si <b>Resiste</b> o <b>Caerá</b>, el daño sobrante y <b>×2</b> si hay debilidad.</p>
       <p class="small muted">Atajos: <kbd>Espacio</kbd> acción principal · <kbd>Esc</kbd> cancelar · <kbd>?</kbd> esta ayuda · <kbd>M</kbd> sonido · <kbd>Tab</kbd> recorre tus cartas.</p>
       <div class="row-btns"><button class="btn primary" data-close>¡A jugar!</button></div>
     </div>`, { cls: 'wide', dismissable: false });
